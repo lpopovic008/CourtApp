@@ -151,7 +151,7 @@ html, body {
 
 /* Floating + button */
 .fab {
-  position: fixed;
+  position: fixed; z-index: 12;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 24px);
   width: 76px;
@@ -194,9 +194,6 @@ html, body {
 @keyframes sweep { from { transform: translateY(-60px); } to { transform: translateY(60px); } }
 .scanner.paused .viewfinder::after { animation-play-state: paused; opacity: 0; }
 
-.fab.close { z-index: 12; background-color: var(--mint); box-shadow: 5px 6px 0 var(--mint-d); }
-.fab.close svg { filter: drop-shadow(1px 1px 0 var(--mint-d)); }
-.fab.close:active { box-shadow: 1px 1px 0 var(--mint-d); }
 
 /* Result sheet */
 .sheet {
@@ -372,6 +369,62 @@ html, body {
 .note.open::after { opacity: 0; }
 .note span { padding-top: 6px; transform: rotate(-4deg); }
 .food.gone { transition: opacity .25s ease, transform .25s ease; opacity: 0; transform: translateX(30px) rotate(1deg); }
+
+/* Paper that slides over the page when adding food */
+.picker {
+  position: fixed; inset: 0; z-index: 8;
+  background-color: var(--paper);
+  background-image: var(--paper-tex); background-size: 200px 200px;
+  box-shadow: 0 -10px 30px rgba(107, 85, 96, .18);
+  padding: calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 124px);
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 18px;
+  transform: translateY(104%) rotate(1.5deg); transform-origin: bottom left;
+  transition: transform .42s cubic-bezier(.2,.85,.25,1), visibility 0s linear .42s;
+  visibility: hidden;
+}
+.picker.open { transform: none; visibility: visible; transition: transform .42s cubic-bezier(.2,.85,.25,1); }
+.block {
+  border-radius: 26px; padding: 12px; min-height: 0; overflow-y: auto;
+  display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 10px; align-content: start;
+  background-image: var(--paper-tex); background-size: 200px 200px;
+  border: 2px solid rgba(107, 85, 96, 0.12);
+}
+.block-0 { background-color: var(--pink);     box-shadow: 6px 6px 0 var(--pink-d); }
+.block-1 { background-color: var(--lavender); box-shadow: 6px 6px 0 var(--lavender-d); }
+.block-2 { background-color: var(--mint);     box-shadow: 6px 6px 0 var(--mint-d); }
+.block-3 { background-color: var(--peach);    box-shadow: 6px 6px 0 var(--peach-d); }
+.pick {
+  aspect-ratio: 1; border-radius: 16px; cursor: pointer;
+  background: #FFFBF6 center / cover no-repeat;
+  border: 2px solid rgba(255, 255, 255, .7);
+  box-shadow: 3px 3px 0 rgba(107, 85, 96, .18);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.pick:active { transform: translate(3px, 3px); box-shadow: 0 0 0 rgba(107, 85, 96, .18); }
+
+/* Barcode icon on the + button */
+.fab .bars { stroke-width: 2.4; }
+.fab.hide { transform: translateX(-50%) scale(0); pointer-events: none; }
+
+/* Cancel button, bottom right */
+.xbtn {
+  position: fixed; z-index: 13;
+  right: 24px; bottom: calc(env(safe-area-inset-bottom) + 34px);
+  width: 56px; height: 56px; border-radius: 50%;
+  background-color: var(--mint); box-shadow: 4px 5px 0 var(--mint-d);
+  background-image: var(--paper-tex); background-size: 200px 200px;
+  border: 2px solid rgba(107, 85, 96, 0.12);
+  display: grid; place-items: center; cursor: pointer;
+  transform: scale(0); pointer-events: none;
+  transition: transform .2s cubic-bezier(.3,1.4,.5,1), box-shadow .12s ease;
+}
+.xbtn.show { transform: scale(1); pointer-events: auto; }
+.xbtn.show:active { transform: translate(3px, 4px); box-shadow: 1px 1px 0 var(--mint-d); }
+.xbtn svg { width: 24px; height: 24px; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; fill: none; filter: drop-shadow(1px 1px 0 var(--mint-d)); }
+.sheet .ok.slot-0 { background-color: var(--pink);     box-shadow: 3px 4px 0 var(--pink-d); }
+.sheet .ok.slot-1 { background-color: var(--lavender); box-shadow: 3px 4px 0 var(--lavender-d); }
+.sheet .ok.slot-2 { background-color: var(--mint);     box-shadow: 3px 4px 0 var(--mint-d); }
+.sheet .ok.slot-3 { background-color: var(--peach);    box-shadow: 3px 4px 0 var(--peach-d); }
 </style>
 </head>
 <body>
@@ -412,6 +465,17 @@ html, body {
 
   <button class="fab" id="fab" aria-label="+">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <div class="picker" id="picker">
+    <div class="block block-0" data-slot="0"></div>
+    <div class="block block-1" data-slot="1"></div>
+    <div class="block block-2" data-slot="2"></div>
+    <div class="block block-3" data-slot="3"></div>
+  </div>
+
+  <button class="xbtn" id="xbtn" aria-label="×">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
   </button>
 
   <div class="scanner" id="scanner">
@@ -536,13 +600,14 @@ function renderRings(items, animateAll) {
 const db = (() => {
   let p;
   const open = () => p || (p = new Promise((res, rej) => {
-    const r = indexedDB.open('macros', 2);
+    const r = indexedDB.open('macros', 3);
     r.onupgradeneeded = () => {
       const d = r.result;
       if (!d.objectStoreNames.contains('entries')) {
         d.createObjectStore('entries', { keyPath: 'id', autoIncrement: true }).createIndex('day', 'day');
       }
       if (!d.objectStoreNames.contains('goals')) d.createObjectStore('goals', { keyPath: 'day' });
+      if (!d.objectStoreNames.contains('products')) d.createObjectStore('products', { keyPath: 'key' });
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -579,6 +644,28 @@ const db = (() => {
         t.oncomplete = res; t.onerror = () => rej(t.error);
       });
     },
+    async putProduct(prod) {
+      const d = await open();
+      return new Promise((res, rej) => {
+        const t = d.transaction('products', 'readwrite');
+        t.objectStore('products').put(prod);
+        t.oncomplete = res; t.onerror = () => rej(t.error);
+      });
+    },
+    async getProduct(key) {
+      const d = await open();
+      return new Promise((res, rej) => {
+        const r = d.transaction('products').objectStore('products').get(key);
+        r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error);
+      });
+    },
+    async all() {
+      const d = await open();
+      return new Promise((res, rej) => {
+        const r = d.transaction('entries').objectStore('entries').getAll();
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      });
+    },
     async byDay(day) {
       const d = await open();
       return new Promise((res, rej) => {
@@ -596,7 +683,6 @@ const scanner = document.getElementById('scanner');
 const video = document.getElementById('video');
 const sheet = document.getElementById('sheet');
 const ICON_PLUS = fab.innerHTML;
-const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
 
 let stream = null, detector = null, scanning = false, isOpen = false, current = null;
@@ -639,8 +725,7 @@ async function getCamera() {
 async function openScanner() {
   isOpen = true;
   scanner.classList.add('open');
-  fab.classList.add('close');
-  fab.innerHTML = ICON_X;
+  setMode('scan');
   const det = loadDetector();
   try { await getCamera(); } catch (e) { showMiss(false); return; }
   if (!isOpen) { releaseCamera(); return; }
@@ -662,13 +747,11 @@ function closeScanner() {
   releaseCamera();
   hideSheet();
   scanner.classList.remove('open', 'paused');
-  fab.classList.remove('close');
-  fab.innerHTML = ICON_PLUS;
 }
 
 // When the app goes to the background, fully let go of the camera.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (isOpen) closeScanner(); releaseCamera(); }
+  if (document.hidden) { if (isOpen) { closeScanner(); setMode('picker'); } releaseCamera(); }
 });
 
 function startLoop() {
@@ -696,15 +779,31 @@ async function onCode(code) {
   if (!isOpen) return;
   if (!product) { showMiss(true); return; }
   current = product;
+  showProduct(product);
+}
+
+function showProduct(product) {
   showSheet(
     '<div class="row"><div class="thumb"' + (product.image ? ' style="background-image:url(&quot;' + esc(product.image) + '&quot;)"' : '') + '></div>' +
-    '<div class="title"><div class="name">' + esc(product.name || code) + '</div>' +
+    '<div class="title"><div class="name">' + esc(product.name || product.barcode || '') + '</div>' +
     (product.brand ? '<div class="brand">' + esc(product.brand) + '</div>' : '') + '</div></div>' +
     labelHTML(product)
   );
   sheet.scrollTop = 0;
   wireServing();
 }
+
+// ---------- Meal blocks: 0 breakfast, 1 lunch, 2 dinner, 3 snacks ----------
+// A scanned food goes in the block for the time of day; a food picked from
+// a block goes back in that block.
+function slotForTime(ts) {
+  const h = new Date(ts).getHours();
+  if (h >= 4 && h < 11) return 0;
+  if (h >= 11 && h < 16) return 1;
+  if (h >= 16 && h < 21) return 2;
+  return 3;
+}
+const productKey = (p) => p.barcode || ('name:' + (p.name || ''));
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -751,11 +850,7 @@ function unitsFor(p) {
   if (p.perG) u.push(...(p.liquid ? ['ml', 'fl oz'] : ['g', 'oz']));
   return u;
 }
-function unitLabel(p, u) {
-  if (u !== 'serving') return u;
-  const std = p.servingText || (p.servingG ? p.servingG + ' g' : '');
-  return std ? 'serving · ' + std : 'serving';
-}
+const unitLabel = (p, u) => u;
 // Nutrients for the chosen amount
 function amountValues(p) {
   const a = Math.max(0, Number(p.amount) || 0);
@@ -813,14 +908,15 @@ function wireServing() {
   });
   amt.addEventListener('keydown', (k) => { if (k.key === 'Enter') amt.blur(); });
   unit.addEventListener('change', () => {
-    const next = unit.value, gOld = unitGrams(p, p.unit), gNew = unitGrams(p, next);
-    if (next === 'serving') p.amount = 1;                       // the item's standard serving
-    else if (gOld && gNew) p.amount = roundAmt((p.amount * gOld) / gNew, next);
-    p.unit = next;
+    const next = unit.value;
+    if (next === 'serving') p.amount = 1;   // back to the label's standard serving
+    p.unit = next;                          // other units keep whatever number is typed
     amt.value = p.amount; txt.textContent = next;
     refresh();
   });
-  document.getElementById('ok').onclick = save;
+  const ok = document.getElementById('ok');
+  ok.classList.add('slot-' + (p.slot ?? slotForTime(Date.now())));
+  ok.onclick = save;
 }
 
 async function lookup(code) {
@@ -876,13 +972,24 @@ async function save() {
   const v = amountValues(p);
   const r = (x) => (x == null ? null : Math.round(x * 100) / 100);
   const nutrients = Object.fromEntries(Object.entries(v.nutrients).map(([k, x]) => [k, r(x)]));
+  const slot = p.slot ?? slotForTime(Date.now());
+  const key = productKey(p);
+  try {
+    await db.putProduct({
+      key, barcode: p.barcode, name: p.name, brand: p.brand, image: p.image,
+      servingText: p.servingText, servingG: p.servingG, liquid: p.liquid, perG: p.perG, perServing: p.perServing,
+      lastAmount: p.amount, lastUnit: p.unit,
+    });
+  } catch (e) {}
   const id = await db.add({
+    slot, productKey: key,
     barcode: p.barcode, name: p.name, brand: p.brand, image: p.image,
     amount: p.amount, unit: p.unit, basis: p.amount + ' ' + (p.unit === 'serving' && p.servingText ? '× ' + p.servingText : p.unit),
     kcal: r(v.kcal), protein: r(nutrients.proteins), carbs: r(nutrients.carbohydrates), fat: r(nutrients.fat),
     nutrients, day: today(), ts: Date.now(),
   });
   closeScanner();
+  closePicker();
   await renderFoods(id);
 }
 
@@ -1040,7 +1147,93 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.food')) clos
 // Show the new day's list if the app is reopened after midnight.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderFoods(); });
 
-fab.addEventListener('click', () => (isOpen ? closeScanner() : openScanner()));
+// ---------- Add-food flow ----------
+// main: + opens the picker paper. picker: the button becomes a barcode
+// button that opens the scanner. The × in the corner always steps back.
+const picker = document.getElementById('picker');
+const xbtn = document.getElementById('xbtn');
+const ICON_BARCODE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M4 6v12M7.5 6v12M10.5 6v12M14 6v12M16.5 6v12M20 6v12"/></svg>';
+let mode = 'main';
+
+function setMode(m) {
+  mode = m;
+  fab.innerHTML = m === 'main' ? ICON_PLUS : ICON_BARCODE;
+  fab.classList.toggle('hide', m === 'item' || m === 'scan');
+  xbtn.classList.toggle('show', m !== 'main');
+}
+
+async function openPicker() {
+  await fillBlocks();
+  picker.classList.add('open');
+  setMode('picker');
+}
+function closePicker() {
+  picker.classList.remove('open');
+  hideSheet();
+  setMode('main');
+}
+
+// Photos of foods saved in each block before: most used and most recent first.
+async function fillBlocks() {
+  let all = [];
+  try { all = await db.all(); } catch (e) {}
+  const now = Date.now(), per = [new Map(), new Map(), new Map(), new Map()];
+  all.forEach((e) => {
+    const slot = e.slot ?? slotForTime(e.ts);
+    const key = e.productKey || productKey(e);
+    const m = per[slot], it = m.get(key) || { key, count: 0, last: 0, entry: e };
+    it.count++;
+    if (e.ts > it.last) { it.last = e.ts; it.entry = e; }
+    m.set(key, it);
+  });
+  picker.querySelectorAll('.block').forEach((b) => {
+    const slot = +b.dataset.slot;
+    const items = [...per[slot].values()]
+      .map((it) => ({ ...it, score: it.count + 6 / (1 + (now - it.last) / 864e5) }))
+      .sort((a, z) => z.score - a.score)
+      .slice(0, 8);
+    b.innerHTML = items.map((it) =>
+      '<div class="pick" data-key="' + esc(it.key) + '"' +
+      (it.entry.image ? ' style="background-image:url(&quot;' + esc(it.entry.image) + '&quot;)"' : '') + '></div>'
+    ).join('');
+    b._items = items;
+  });
+}
+
+picker.addEventListener('click', async (e) => {
+  const el = e.target.closest('.pick');
+  if (!el || mode !== 'picker') return;
+  const slot = +el.closest('.block').dataset.slot;
+  const it = el.closest('.block')._items.find((x) => x.key === el.dataset.key);
+  if (!it) return;
+  setMode('item');
+  showSheet('<div class="dots"><i></i><i></i><i></i></div>');
+  let prod = null;
+  try { prod = await db.getProduct(it.key); } catch (err) {}
+  if (!prod && it.entry.barcode) prod = await lookup(it.entry.barcode);
+  if (!prod) { // older save without product details: reuse what was logged
+    const en = it.entry;
+    prod = { barcode: en.barcode, name: en.name, brand: en.brand, image: en.image, servingText: en.basis || '', servingG: null, liquid: false, perG: null,
+      perServing: { kcal: en.kcal, nutrients: en.nutrients || { proteins: en.protein, carbohydrates: en.carbs, fat: en.fat } } };
+  }
+  if (mode !== 'item') return;
+  current = {
+    ...prod, slot,
+    unit: prod.lastUnit && unitsFor(prod).includes(prod.lastUnit) ? prod.lastUnit : (prod.servingG || !prod.perG ? 'serving' : (prod.liquid ? 'ml' : 'g')),
+  };
+  current.amount = prod.lastAmount ?? (current.unit === 'serving' ? 1 : 100);
+  showProduct(current);
+});
+
+fab.addEventListener('click', () => {
+  if (mode === 'main') openPicker();
+  else if (mode === 'picker') openScanner();
+});
+xbtn.addEventListener('click', () => {
+  if (mode === 'item') { hideSheet(); setMode('picker'); }
+  else if (mode === 'scan') { closeScanner(); setMode('picker'); }
+  else if (mode === 'picker') closePicker();
+});
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
