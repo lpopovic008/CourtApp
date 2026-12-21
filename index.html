@@ -228,13 +228,13 @@ html, body {
 .pill-f { background: var(--mint);     box-shadow: 4px 4px 0 var(--mint-d); }
 .sheet .ok {
   border: 2px solid rgba(107, 85, 96, 0.12);
-  margin: 20px auto 0; width: 64px; height: 64px; border-radius: 50%;
-  background-color: var(--pink); box-shadow: 4px 5px 0 var(--pink-d);
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+  background-color: var(--pink); box-shadow: 3px 4px 0 var(--pink-d);
   display: grid; place-items: center; cursor: pointer;
   transition: transform .12s ease, box-shadow .12s ease;
 }
-.sheet .ok svg { width: 30px; height: 30px; stroke: #fff; stroke-width: 3.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.sheet .ok:active { transform: translate(4px, 4px); box-shadow: 0 1px 0 var(--pink-d); }
+.sheet .ok svg { width: 22px; height: 22px; stroke: #fff; stroke-width: 3.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sheet .ok:active { transform: translate(3px, 3px); box-shadow: 0 1px 0 var(--pink-d); }
 
 .dots { display: flex; justify-content: center; gap: 10px; padding: 14px 0; }
 .dots i { width: 14px; height: 14px; border-radius: 50%; animation: bob .9s ease-in-out infinite; }
@@ -261,8 +261,30 @@ html, body {
 }
 .nl b { font-weight: 800; }
 .nl-head { font-size: 30px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.05; padding-bottom: 4px; border-bottom: 1px solid var(--ink); }
-.nl-serv { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; padding: 6px 0; border-bottom: 9px solid var(--ink); }
-.nl-serv b:last-child { text-align: right; }
+.nl-serv { display: flex; align-items: center; gap: 7px; font-size: 15px; padding: 8px 0; border-bottom: 9px solid var(--ink); }
+.nl-serv > b { white-space: nowrap; }
+.amt-box {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 4px;
+  padding: 5px 7px;
+  border: 2.5px solid var(--pink-d); border-radius: 12px;
+  background: #fff; box-shadow: 3px 3px 0 var(--pink-d);
+}
+.amt-box input {
+  width: 2.3em; min-width: 0; flex: 0 0 auto;
+  font: 800 18px system-ui, -apple-system, sans-serif; color: var(--ink);
+  border: 0; outline: none; background: transparent; padding: 0;
+}
+.unit-wrap {
+  position: relative; flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  font-weight: 700; font-size: 14px; color: var(--ink);
+  white-space: nowrap;
+}
+#unitTxt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.unit-wrap::after { content: ""; width: 7px; height: 7px; flex: 0 0 auto; margin-top: -4px;
+  border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(45deg); }
+.unit-wrap select { position: absolute; inset: 0; opacity: 0; font-size: 16px; width: 100%; }
 .nl-cal { display: flex; justify-content: space-between; align-items: flex-end; padding: 4px 0 2px; border-bottom: 5px solid var(--ink); }
 .nl-small { font-size: 12px; font-weight: 700; }
 .nl-calword { font-size: 26px; font-weight: 900; line-height: 1; }
@@ -678,11 +700,10 @@ async function onCode(code) {
     '<div class="row"><div class="thumb"' + (product.image ? ' style="background-image:url(&quot;' + esc(product.image) + '&quot;)"' : '') + '></div>' +
     '<div class="title"><div class="name">' + esc(product.name || code) + '</div>' +
     (product.brand ? '<div class="brand">' + esc(product.brand) + '</div>' : '') + '</div></div>' +
-    labelHTML(product) +
-    '<button class="ok" id="ok" aria-label="✓"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>'
+    labelHTML(product)
   );
   sheet.scrollTop = 0;
-  document.getElementById('ok').onclick = save;
+  wireServing();
 }
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -721,8 +742,48 @@ function fmt(v) {
   return String(Math.round(v * 100) / 100);
 }
 
+// ---------- Serving amount ----------
+const UNIT_G = { serving: null, g: 1, oz: 28.3495, ml: 1, 'fl oz': 29.5735 };
+const unitGrams = (p, u) => (u === 'serving' ? p.servingG : UNIT_G[u]);
+function unitsFor(p) {
+  const u = [];
+  if (p.servingG || !p.perG) u.push('serving');
+  if (p.perG) u.push(...(p.liquid ? ['ml', 'fl oz'] : ['g', 'oz']));
+  return u;
+}
+function unitLabel(p, u) {
+  if (u !== 'serving') return u;
+  const std = p.servingText || (p.servingG ? p.servingG + ' g' : '');
+  return std ? 'serving · ' + std : 'serving';
+}
+// Nutrients for the chosen amount
+function amountValues(p) {
+  const a = Math.max(0, Number(p.amount) || 0);
+  let base, mult;
+  if (p.perG && (p.unit !== 'serving' || p.servingG)) { base = p.perG; mult = a * unitGrams(p, p.unit); }
+  else { base = p.perServing; mult = a; }
+  const nutrients = {};
+  Object.keys(base.nutrients).forEach((k) => { nutrients[k] = base.nutrients[k] * mult; });
+  return { kcal: base.kcal == null ? null : base.kcal * mult, nutrients };
+}
+const roundAmt = (v, u) => (u === 'g' || u === 'ml' ? Math.round(v) : Math.round(v * 10) / 10);
+
 function labelHTML(p) {
-  const v = (k, unit) => { const x = p.nutrients[k]; return x == null ? null : x * TO_UNIT[unit]; };
+  const opts = unitsFor(p).map((u) => '<option value="' + u + '"' + (u === p.unit ? ' selected' : '') + '>' + esc(unitLabel(p, u)) + '</option>').join('');
+  return '<div class="nl">' +
+    '<div class="nl-head">Nutrition Facts</div>' +
+    '<div class="nl-serv"><b>Serving size</b>' +
+      '<label class="amt-box"><input id="amt" type="text" inputmode="decimal" autocomplete="off" value="' + p.amount + '">' +
+      '<span class="unit-wrap"><span id="unitTxt">' + esc(p.unit) + '</span><select id="unit">' + opts + '</select></span></label>' +
+      '<button class="ok" id="ok" aria-label="✓"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>' +
+    '</div>' +
+    '<div id="nlBody">' + labelBody(p) + '</div>' +
+    '</div>';
+}
+
+function labelBody(p) {
+  const vals = amountValues(p);
+  const v = (k, unit) => { const x = vals.nutrients[k]; return x == null ? null : x * TO_UNIT[unit]; };
   const row = ([k, label, unit, dv, indent = 0, bold = 0, dot], minor) => {
     const x = v(k, unit);
     if (x == null) return '';
@@ -732,45 +793,72 @@ function labelHTML(p) {
       '<b>' + pct + '</b></div>';
   };
   const micros = MICRO_ROWS.map((r) => row(r, true)).join('');
-  return '<div class="nl">' +
-    '<div class="nl-head">Nutrition Facts</div>' +
-    '<div class="nl-serv"><b>Serving size</b><b>' + esc(p.basis) + '</b></div>' +
-    '<div class="nl-cal"><div><div class="nl-small">Amount per serving</div><div class="nl-calword">Calories</div></div>' +
-    '<div class="nl-calnum">' + (p.kcal == null ? '–' : Math.round(p.kcal)) + '</div></div>' +
+  return '<div class="nl-cal"><div><div class="nl-small">Amount per serving</div><div class="nl-calword">Calories</div></div>' +
+    '<div class="nl-calnum">' + (vals.kcal == null ? '–' : Math.round(vals.kcal)) + '</div></div>' +
     '<div class="nl-dvhead"><b>% Daily Value*</b></div>' +
     LABEL_ROWS.map((r) => row(r)).join('') +
     (micros ? '<div class="nl-micro">' + micros + '</div>' : '') +
-    '<div class="nl-foot">* The % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general nutrition advice.</div>' +
-    '</div>';
+    '<div class="nl-foot">* The % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general nutrition advice.</div>';
+}
+
+function wireServing() {
+  const p = current, amt = document.getElementById('amt'), unit = document.getElementById('unit');
+  const body = document.getElementById('nlBody'), txt = document.getElementById('unitTxt');
+  const refresh = () => { body.innerHTML = labelBody(p); };
+  amt.addEventListener('focus', () => amt.select());
+  amt.addEventListener('input', () => {
+    const n = parseFloat(amt.value.replace(',', '.'));
+    p.amount = isNaN(n) ? 0 : n;
+    refresh();
+  });
+  amt.addEventListener('keydown', (k) => { if (k.key === 'Enter') amt.blur(); });
+  unit.addEventListener('change', () => {
+    const next = unit.value, gOld = unitGrams(p, p.unit), gNew = unitGrams(p, next);
+    if (next === 'serving') p.amount = 1;                       // the item's standard serving
+    else if (gOld && gNew) p.amount = roundAmt((p.amount * gOld) / gNew, next);
+    p.unit = next;
+    amt.value = p.amount; txt.textContent = next;
+    refresh();
+  });
+  document.getElementById('ok').onclick = save;
 }
 
 async function lookup(code) {
   try {
-    const fields = 'product_name,brands,image_front_small_url,serving_size,serving_quantity,nutriments';
+    const fields = 'product_name,brands,image_front_small_url,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,quantity,nutriments';
     const r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=' + fields);
     if (!r.ok) return null;
     const j = await r.json();
     if (j.status !== 1 || !j.product) return null;
     const p = j.product, nu = p.nutriments || {};
-    const perServing = nu['energy-kcal_serving'] != null || nu.proteins_serving != null;
-    const g = (k) => {
-      const v = perServing ? nu[k + '_serving'] : nu[k + '_100g'];
-      return v == null || v === '' || isNaN(v) ? null : Number(v);
+    const num = (v) => (v == null || v === '' || isNaN(v) ? null : Number(v));
+    const set = (suffix) => {
+      const g = (k) => num(nu[k + suffix]);
+      let kcal = g('energy-kcal');
+      if (kcal == null) { const kj = g('energy-kj') ?? g('energy'); if (kj != null) kcal = kj / 4.184; }
+      const nutrients = {};
+      [...LABEL_ROWS, ...MICRO_ROWS].forEach(([k]) => { const x = g(k); if (x != null) nutrients[k] = x; });
+      if (nutrients.sodium == null && g('salt') != null) nutrients.sodium = g('salt') / 2.5;
+      return kcal == null && !Object.keys(nutrients).length ? null : { kcal, nutrients };
     };
-    let kcal = g('energy-kcal');
-    if (kcal == null) { const kj = g('energy-kj') ?? g('energy'); if (kj != null) kcal = kj / 4.184; }
-    const nutrients = {};
-    [...LABEL_ROWS, ...MICRO_ROWS].forEach(([k]) => { const x = g(k); if (x != null) nutrients[k] = x; });
-    if (nutrients.sodium == null && g('salt') != null) nutrients.sodium = g('salt') / 2.5;
-    return {
+    const per100 = set('_100g'), perServing = set('_serving');
+    let servingG = num(p.serving_quantity);
+    if (!(servingG > 0)) servingG = null;
+    const scale = (b, k) => b && { kcal: b.kcal == null ? null : b.kcal * k, nutrients: Object.fromEntries(Object.entries(b.nutrients).map(([n, v]) => [n, v * k])) };
+    const perG = per100 ? scale(per100, 1 / 100) : (perServing && servingG ? scale(perServing, 1 / servingG) : null);
+    if (!perG && !perServing) return null;
+    const liquid = /ml|l\b/i.test((p.serving_quantity_unit || '') + ' ' + (p.product_quantity_unit || '')) || /\bml\b/i.test(p.serving_size || '');
+    const product = {
       barcode: code,
       name: (p.product_name || '').trim(),
       brand: (p.brands || '').split(',')[0].trim(),
       image: p.image_front_small_url || '',
-      basis: perServing ? (p.serving_size || '1 serving') : '100 g',
-      kcal, protein: g('proteins'), carbs: g('carbohydrates'), fat: g('fat'),
-      nutrients,
+      servingText: (p.serving_size || '').trim(),
+      servingG, liquid, perG, perServing,
     };
+    product.unit = servingG || !perG ? 'serving' : (liquid ? 'ml' : 'g');
+    product.amount = product.unit === 'serving' ? 1 : 100;
+    return product;
   } catch (e) { return null; }
 }
 
@@ -785,7 +873,15 @@ function showMiss(retry) {
 async function save() {
   if (!current) return;
   const p = current;
-  const id = await db.add({ ...p, day: today(), ts: Date.now() });
+  const v = amountValues(p);
+  const r = (x) => (x == null ? null : Math.round(x * 100) / 100);
+  const nutrients = Object.fromEntries(Object.entries(v.nutrients).map(([k, x]) => [k, r(x)]));
+  const id = await db.add({
+    barcode: p.barcode, name: p.name, brand: p.brand, image: p.image,
+    amount: p.amount, unit: p.unit, basis: p.amount + ' ' + (p.unit === 'serving' && p.servingText ? '× ' + p.servingText : p.unit),
+    kcal: r(v.kcal), protein: r(nutrients.proteins), carbs: r(nutrients.carbohydrates), fat: r(nutrients.fat),
+    nutrients, day: today(), ts: Date.now(),
+  });
   closeScanner();
   await renderFoods(id);
 }
