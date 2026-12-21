@@ -82,21 +82,14 @@ html, body {
   height: auto;
   transform: rotate(-90deg);
 }
-.rings circle { fill: none; }
-/* Hand-drawn outlines */
-.rings .lines circle { stroke: var(--ink); stroke-width: 1.3; opacity: .8; }
-/* Marker strokes: overlapping passes darken like real marker ink */
-.rings .pass {
-  stroke-width: 6.4; stroke-linecap: round; opacity: .5;
-  mix-blend-mode: multiply;
-  transition: stroke-dashoffset 1.2s cubic-bezier(.25,.8,.25,1);
-}
-.rings .pass:nth-child(2) { opacity: .55; transition-delay: .08s; }
-.rings .pass:nth-child(3) { opacity: .45; transition-delay: .16s; }
-.rings .pass:nth-child(4) { opacity: .52; transition-delay: .24s; }
-.ring-protein .pass { stroke: #F08FAD; }
-.ring-carbs   .pass { stroke: #AE8FE6; }
-.ring-fat     .pass { stroke: #6FCCA8; }
+.rings .track { fill: none; stroke: #F4ECE3; stroke-width: 16; opacity: .7; }
+/* Marker strokes: each line is one pass of the marker, back and forth */
+.rings line { stroke-linecap: round; fill: none; }
+.ring-protein line { stroke: #F08FAD; }
+.ring-carbs   line { stroke: #AE8FE6; }
+.ring-fat     line { stroke: #6FCCA8; }
+.rings line.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: draw .07s linear forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
 
 /* 2x2 grid */
 .grid {
@@ -282,53 +275,18 @@ html, body {
   <main class="app">
    <div class="screen">
     <section class="card chart-card">
-      <svg class="rings" viewBox="0 0 200 200" aria-hidden="true">
+      <svg class="rings" id="rings" viewBox="0 0 200 200" aria-hidden="true">
         <defs>
-          <filter id="sketch" x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="5" result="t"/>
-            <feDisplacementMap in="SourceGraphic" in2="t" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
-          </filter>
-          <filter id="marker" x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="9" result="t"/>
-            <feDisplacementMap in="SourceGraphic" in2="t" scale="1.1" xChannelSelector="R" yChannelSelector="G"/>
-          </filter>
+          <clipPath id="clip-protein"><path clip-rule="evenodd" d="M8,100a92,92 0 1,0 184,0a92,92 0 1,0 -184,0ZM24,100a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z"/></clipPath>
+          <clipPath id="clip-carbs"><path clip-rule="evenodd" d="M30,100a70,70 0 1,0 140,0a70,70 0 1,0 -140,0ZM46,100a54,54 0 1,0 108,0a54,54 0 1,0 -108,0Z"/></clipPath>
+          <clipPath id="clip-fat"><path clip-rule="evenodd" d="M52,100a48,48 0 1,0 96,0a48,48 0 1,0 -96,0ZM68,100a32,32 0 1,0 64,0a32,32 0 1,0 -64,0Z"/></clipPath>
         </defs>
-        <g class="ring ring-protein" data-value="0.72">
-          <g class="marker" filter="url(#marker)">
-            <circle class="pass" cx="100" cy="100" r="79.6" transform="rotate(-2.3 100 100)" data-jitter="0.001"/>
-            <circle class="pass" cx="100" cy="100" r="82.5" transform="rotate(-1.4 100 100)" data-jitter="0.002"/>
-            <circle class="pass" cx="100" cy="100" r="85.5" transform="rotate(0.4 100 100)" data-jitter="-0.01"/>
-            <circle class="pass" cx="100" cy="100" r="88.4" transform="rotate(-3.9 100 100)" data-jitter="0.008"/>
-          </g>
-          <g class="lines" filter="url(#sketch)">
-            <circle cx="100" cy="100" r="92.5"/>
-            <circle cx="100" cy="100" r="75.5"/>
-          </g>
-        </g>
-        <g class="ring ring-carbs" data-value="0.55">
-          <g class="marker" filter="url(#marker)">
-            <circle class="pass" cx="100" cy="100" r="57.6" transform="rotate(-2.2 100 100)" data-jitter="-0.006"/>
-            <circle class="pass" cx="100" cy="100" r="60.5" transform="rotate(3.0 100 100)" data-jitter="-0.001"/>
-            <circle class="pass" cx="100" cy="100" r="63.5" transform="rotate(1.9 100 100)" data-jitter="-0.001"/>
-            <circle class="pass" cx="100" cy="100" r="66.4" transform="rotate(0.5 100 100)" data-jitter="-0.008"/>
-          </g>
-          <g class="lines" filter="url(#sketch)">
-            <circle cx="100" cy="100" r="70.5"/>
-            <circle cx="100" cy="100" r="53.5"/>
-          </g>
-        </g>
-        <g class="ring ring-fat" data-value="0.38">
-          <g class="marker" filter="url(#marker)">
-            <circle class="pass" cx="100" cy="100" r="35.6" transform="rotate(0.4 100 100)" data-jitter="0.009"/>
-            <circle class="pass" cx="100" cy="100" r="38.5" transform="rotate(-0.3 100 100)" data-jitter="0.006"/>
-            <circle class="pass" cx="100" cy="100" r="41.5" transform="rotate(0.7 100 100)" data-jitter="-0.01"/>
-            <circle class="pass" cx="100" cy="100" r="44.4" transform="rotate(1.3 100 100)" data-jitter="0.002"/>
-          </g>
-          <g class="lines" filter="url(#sketch)">
-            <circle cx="100" cy="100" r="48.5"/>
-            <circle cx="100" cy="100" r="31.5"/>
-          </g>
-        </g>
+        <circle class="track" cx="100" cy="100" r="84"/>
+        <g class="ring ring-protein" data-key="protein" data-r="84" clip-path="url(#clip-protein)"></g>
+        <circle class="track" cx="100" cy="100" r="62"/>
+        <g class="ring ring-carbs" data-key="carbs" data-r="62" clip-path="url(#clip-carbs)"></g>
+        <circle class="track" cx="100" cy="100" r="40"/>
+        <g class="ring ring-fat" data-key="fat" data-r="40" clip-path="url(#clip-fat)"></g>
       </svg>
     </section>
 
@@ -354,21 +312,83 @@ html, body {
   <div class="sheet" id="sheet"></div>
 
   <script>
-// Colour each ring in with marker passes up to its value (0–1).
-function setRing(ring, value) {
-  ring.dataset.value = value;
-  ring.querySelectorAll('.pass').forEach((pass) => {
-    const c = 2 * Math.PI * pass.r.baseVal.value;
-    const v = value <= 0 ? 0 : Math.min(1, Math.max(0, value + parseFloat(pass.dataset.jitter || 0)));
-    pass.style.strokeDasharray = c + ' ' + c;
-    if (!pass.style.strokeDashoffset) pass.style.strokeDashoffset = c;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      pass.style.strokeDashoffset = c * (1 - v);
-    }));
+// ---------- Macro rings: coloured in with marker ----------
+// Placeholder daily targets (grams) until real goals are set.
+const TARGETS = { protein: 150, carbs: 200, fat: 65 };
+const MEAL_GAP = 30 * 60 * 1000; // foods within 30 min = one marker session
+const BAND = 16;
+const SVGNS = 'http://www.w3.org/2000/svg';
+const drawn = {}; // ring+meal -> number of strokes already shown
+
+function rng(seed) { // small deterministic PRNG so a meal always looks the same
+  let t = seed >>> 0;
+  return () => { t += 0x6D2B79F5; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+
+function groupMeals(items) {
+  const sorted = [...items].sort((a, b) => a.ts - b.ts);
+  const meals = [];
+  for (const f of sorted) {
+    const last = meals[meals.length - 1];
+    if (last && f.ts - last.lastTs <= MEAL_GAP) { last.items.push(f); last.lastTs = f.ts; }
+    else meals.push({ id: f.id, lastTs: f.ts, items: [f] });
+  }
+  return meals;
+}
+
+// Back-and-forth strokes across the band from arc length s0 to s1.
+function mealStrokes(r, s0, s1, seed) {
+  const rand = rng(seed);
+  const slant = (rand() < 0.5 ? -1 : 1) * (4 + rand() * 3);     // each session leans its own way
+  const step = 2.5 + rand() * 0.5;
+  const width = 6 + rand() * 0.8;
+  const alpha = 0.3 + rand() * 0.06;
+  const rIn = r - BAND / 2 - 1.5, rOut = r + BAND / 2 + 1.5;   // overshoot, trimmed by the clip
+  const out = [];
+  const lo = Math.min(0, slant), hi = Math.max(0, slant);
+  let s = s0 - hi, down = true;            // start and finish past the edges so corners are filled
+  do {
+    const sa = s + (rand() - 0.5) * 0.4, sb = s + slant + (rand() - 0.5) * 0.5;
+    const [ra, rb] = down ? [rIn, rOut] : [rOut, rIn];
+    const [aa, ab] = down ? [sa, sb] : [sb, sa];
+    out.push({ x1: 100 + ra * Math.cos(aa / r), y1: 100 + ra * Math.sin(aa / r), x2: 100 + rb * Math.cos(ab / r), y2: 100 + rb * Math.sin(ab / r), w: width + (rand() - 0.5) * 0.5, o: alpha + (rand() - 0.5) * 0.05 });
+    s += step * (0.9 + rand() * 0.2);
+    down = !down;
+  } while (s + lo < s1);
+  return out;
+}
+
+function renderRings(items, animateAll) {
+  const meals = groupMeals(items);
+  document.querySelectorAll('#rings .ring').forEach((g) => {
+    const key = g.dataset.key, r = +g.dataset.r, C = 2 * Math.PI * r;
+    g.textContent = '';
+    let pos = 0, delay = 0;
+    const perLine = animateAll ? 4 : 16;
+    meals.forEach((m, mi) => {
+      const grams = m.items.reduce((t, f) => t + (Number(f[key]) || 0), 0);
+      const len = Math.min(C - pos, (grams / TARGETS[key]) * C);
+      if (len <= 0.5) return;
+      // overlap the previous session a little so the seam shows
+      const start = pos;
+      const strokes = mealStrokes(r, start, pos + len, m.id * 7 + key.length);
+      const id = key + ':' + m.id;
+      const seen = animateAll ? 0 : (drawn[id] || 0);
+      strokes.forEach((st, i) => {
+        const l = document.createElementNS(SVGNS, 'line');
+        l.setAttribute('x1', st.x1.toFixed(2)); l.setAttribute('y1', st.y1.toFixed(2));
+        l.setAttribute('x2', st.x2.toFixed(2)); l.setAttribute('y2', st.y2.toFixed(2));
+        l.setAttribute('stroke-width', st.w.toFixed(2));
+        l.setAttribute('stroke-opacity', st.o.toFixed(2));
+        l.setAttribute('pathLength', '1');
+        if (i >= seen) { l.classList.add('draw'); l.style.animationDelay = (delay += perLine) + 'ms'; }
+        g.appendChild(l);
+      });
+      drawn[id] = strokes.length;
+      pos += len;
+    });
   });
 }
-document.querySelectorAll('.ring').forEach((ring) => setRing(ring, parseFloat(ring.dataset.value || 0)));
-
 // ---------- Local storage (IndexedDB) ----------
 const db = (() => {
   let p;
@@ -628,6 +648,8 @@ const foodsEl = document.getElementById('foods');
 async function renderFoods(newId) {
   let items = [];
   try { items = await db.byDay(today()); } catch (e) {}
+  renderRings(items, newId === undefined && !renderFoods.done);
+  renderFoods.done = true;
   items.sort((a, b) => b.ts - a.ts);
   const n = (v) => (v == null ? '–' : Math.round(v));
   foodsEl.innerHTML = items.map((f) =>
