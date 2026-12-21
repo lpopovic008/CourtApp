@@ -201,6 +201,39 @@ html, body {
 .miss { display: grid; place-items: center; padding: 8px 0; }
 .miss svg { width: 64px; height: 64px; stroke: var(--pink-d); stroke-width: 3; fill: none; stroke-linecap: round; animation: wobble .5s ease; }
 @keyframes wobble { 20%,60% { transform: rotate(-10deg); } 40%,80% { transform: rotate(10deg); } }
+
+/* Product title + nutrition label */
+.sheet { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 150px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.title { min-width: 0; }
+.name { font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
+.brand { margin-top: 4px; font-size: 14px; font-weight: 600; color: #A28E97; }
+.nl {
+  margin-top: 18px; padding: 10px 14px 12px;
+  border: 2px solid var(--ink); border-radius: 16px;
+  background: #FFFDF9; color: var(--ink);
+  font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px;
+  -webkit-user-select: text; user-select: text;
+}
+.nl b { font-weight: 800; }
+.nl-head { font-size: 30px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.05; padding-bottom: 4px; border-bottom: 1px solid var(--ink); }
+.nl-serv { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; padding: 6px 0; border-bottom: 9px solid var(--ink); }
+.nl-serv b:last-child { text-align: right; }
+.nl-cal { display: flex; justify-content: space-between; align-items: flex-end; padding: 4px 0 2px; border-bottom: 5px solid var(--ink); }
+.nl-small { font-size: 12px; font-weight: 700; }
+.nl-calword { font-size: 26px; font-weight: 900; line-height: 1; }
+.nl-calnum { font-size: 40px; font-weight: 900; line-height: 1; }
+.nl-dvhead { text-align: right; font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--ink); }
+.nl-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(107, 85, 96, 0.35); }
+.nl-i1 { padding-left: 16px; }
+.nl-i2 { padding-left: 32px; }
+.nl-row:last-child { border-bottom: 0; }
+.nl > .nl-row:nth-last-child(2):has(+ .nl-foot) { border-bottom: 0; }
+.nl-micro { border-top: 9px solid var(--ink); }
+.nl-foot { margin-top: 6px; padding-top: 6px; border-top: 5px solid var(--ink); font-size: 11px; line-height: 1.35; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.dot-p { background: var(--pink-d); }
+.dot-c { background: var(--lavender-d); }
+.dot-f { background: var(--mint-d); }
 </style>
 </head>
 <body>
@@ -368,19 +401,79 @@ async function onCode(code) {
   if (!isOpen) return;
   if (!product) { showMiss(true); return; }
   current = product;
-  const n = (v) => (v == null ? '–' : Math.round(v));
   showSheet(
-    '<div class="row"><div class="thumb"' + (product.image ? ' style="background-image:url(\'' + product.image + '\')"' : '') + '></div>' +
-    '<div class="kcal">' + n(product.kcal) + '</div></div>' +
-    '<div class="pills"><div class="pill pill-p">' + n(product.protein) + '</div><div class="pill pill-c">' + n(product.carbs) + '</div><div class="pill pill-f">' + n(product.fat) + '</div></div>' +
+    '<div class="row"><div class="thumb"' + (product.image ? ' style="background-image:url(&quot;' + esc(product.image) + '&quot;)"' : '') + '></div>' +
+    '<div class="title"><div class="name">' + esc(product.name || code) + '</div>' +
+    (product.brand ? '<div class="brand">' + esc(product.brand) + '</div>' : '') + '</div></div>' +
+    labelHTML(product) +
     '<button class="ok" id="ok" aria-label="✓"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>'
   );
+  sheet.scrollTop = 0;
   document.getElementById('ok').onclick = save;
+}
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Nutrition label rows: [key, label, unit, daily value, indent, bold, dot]
+const LABEL_ROWS = [
+  ['fat', 'Total Fat', 'g', 78, 0, 1, 'f'],
+  ['saturated-fat', 'Saturated Fat', 'g', 20, 1],
+  ['trans-fat', 'Trans Fat', 'g', null, 1],
+  ['monounsaturated-fat', 'Monounsaturated Fat', 'g', null, 1],
+  ['polyunsaturated-fat', 'Polyunsaturated Fat', 'g', null, 1],
+  ['cholesterol', 'Cholesterol', 'mg', 300, 0, 1],
+  ['sodium', 'Sodium', 'mg', 2300, 0, 1],
+  ['carbohydrates', 'Total Carbohydrate', 'g', 275, 0, 1, 'c'],
+  ['fiber', 'Dietary Fiber', 'g', 28, 1],
+  ['sugars', 'Total Sugars', 'g', null, 1],
+  ['added-sugars', 'Includes Added Sugars', 'g', 50, 2],
+  ['proteins', 'Protein', 'g', 50, 0, 1, 'p'],
+];
+const MICRO_ROWS = [
+  ['vitamin-d', 'Vitamin D', 'mcg', 20],
+  ['calcium', 'Calcium', 'mg', 1300],
+  ['iron', 'Iron', 'mg', 18],
+  ['potassium', 'Potassium', 'mg', 4700],
+  ['vitamin-a', 'Vitamin A', 'mcg', 900],
+  ['vitamin-c', 'Vitamin C', 'mg', 90],
+];
+// Open Food Facts stores these in grams; convert to the label unit.
+const TO_UNIT = { g: 1, mg: 1000, mcg: 1e6 };
+
+function fmt(v) {
+  if (v >= 100) return String(Math.round(v));
+  if (v >= 10) return String(Math.round(v));
+  if (v >= 1) return String(Math.round(v * 10) / 10);
+  if (v === 0) return '0';
+  return String(Math.round(v * 100) / 100);
+}
+
+function labelHTML(p) {
+  const v = (k, unit) => { const x = p.nutrients[k]; return x == null ? null : x * TO_UNIT[unit]; };
+  const row = ([k, label, unit, dv, indent = 0, bold = 0, dot], minor) => {
+    const x = v(k, unit);
+    if (x == null) return '';
+    const pct = dv ? Math.round((x / dv) * 100) + '%' : '';
+    return '<div class="nl-row' + (minor ? ' nl-minor' : '') + ' nl-i' + indent + '">' +
+      '<span>' + (dot ? '<i class="dot dot-' + dot + '"></i>' : '') + (bold ? '<b>' + label + '</b>' : label) + ' ' + fmt(x) + unit + '</span>' +
+      '<b>' + pct + '</b></div>';
+  };
+  const micros = MICRO_ROWS.map((r) => row(r, true)).join('');
+  return '<div class="nl">' +
+    '<div class="nl-head">Nutrition Facts</div>' +
+    '<div class="nl-serv"><b>Serving size</b><b>' + esc(p.basis) + '</b></div>' +
+    '<div class="nl-cal"><div><div class="nl-small">Amount per serving</div><div class="nl-calword">Calories</div></div>' +
+    '<div class="nl-calnum">' + (p.kcal == null ? '–' : Math.round(p.kcal)) + '</div></div>' +
+    '<div class="nl-dvhead"><b>% Daily Value*</b></div>' +
+    LABEL_ROWS.map((r) => row(r)).join('') +
+    (micros ? '<div class="nl-micro">' + micros + '</div>' : '') +
+    '<div class="nl-foot">* The % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general nutrition advice.</div>' +
+    '</div>';
 }
 
 async function lookup(code) {
   try {
-    const fields = 'product_name,image_front_small_url,serving_size,serving_quantity,nutriments';
+    const fields = 'product_name,brands,image_front_small_url,serving_size,serving_quantity,nutriments';
     const r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=' + fields);
     if (!r.ok) return null;
     const j = await r.json();
@@ -389,16 +482,21 @@ async function lookup(code) {
     const perServing = nu['energy-kcal_serving'] != null || nu.proteins_serving != null;
     const g = (k) => {
       const v = perServing ? nu[k + '_serving'] : nu[k + '_100g'];
-      return v == null || v === '' ? null : Number(v);
+      return v == null || v === '' || isNaN(v) ? null : Number(v);
     };
     let kcal = g('energy-kcal');
     if (kcal == null) { const kj = g('energy-kj') ?? g('energy'); if (kj != null) kcal = kj / 4.184; }
+    const nutrients = {};
+    [...LABEL_ROWS, ...MICRO_ROWS].forEach(([k]) => { const x = g(k); if (x != null) nutrients[k] = x; });
+    if (nutrients.sodium == null && g('salt') != null) nutrients.sodium = g('salt') / 2.5;
     return {
       barcode: code,
-      name: p.product_name || '',
+      name: (p.product_name || '').trim(),
+      brand: (p.brands || '').split(',')[0].trim(),
       image: p.image_front_small_url || '',
-      basis: perServing ? (p.serving_size || 'serving') : '100g',
+      basis: perServing ? (p.serving_size || '1 serving') : '100 g',
       kcal, protein: g('proteins'), carbs: g('carbohydrates'), fat: g('fat'),
+      nutrients,
     };
   } catch (e) { return null; }
 }
