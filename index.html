@@ -123,6 +123,84 @@ html, body {
 }
 .fab svg { width: 34px; height: 34px; stroke: #FFFFFF; stroke-width: 3.2; stroke-linecap: round; fill: none; filter: drop-shadow(1px 1px 0 var(--pink-d)); }
 .fab:active { transform: translate(calc(-50% + 4px), 5px); box-shadow: 1px 1px 0 var(--pink-d); }
+
+/* Scanner overlay */
+.scanner {
+  position: fixed; inset: 0; z-index: 10;
+  background: #2E2629;
+  opacity: 0; pointer-events: none;
+  transition: opacity .18s ease;
+}
+.scanner.open { opacity: 1; pointer-events: auto; }
+.scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.viewfinder {
+  position: absolute; left: 50%; top: 42%;
+  width: min(78vw, 340px); height: min(46vw, 200px);
+  transform: translate(-50%, -50%);
+  border-radius: 26px;
+  border: 4px solid var(--pink);
+  box-shadow: 0 0 0 100vmax rgba(251, 246, 238, 0.55), 5px 5px 0 var(--pink-d);
+}
+.viewfinder::after {
+  content: ""; position: absolute; left: 10%; right: 10%; top: 50%; height: 3px;
+  border-radius: 3px; background: var(--pink-d); opacity: .8;
+  animation: sweep 1.6s ease-in-out infinite alternate;
+}
+@keyframes sweep { from { transform: translateY(-60px); } to { transform: translateY(60px); } }
+.scanner.paused .viewfinder::after { animation-play-state: paused; opacity: 0; }
+
+.fab.close { z-index: 12; background-color: var(--mint); box-shadow: 5px 6px 0 var(--mint-d); }
+.fab.close svg { filter: drop-shadow(1px 1px 0 var(--mint-d)); }
+.fab.close:active { box-shadow: 1px 1px 0 var(--mint-d); }
+
+/* Result sheet */
+.sheet {
+  position: fixed; left: 16px; right: 16px; z-index: 11;
+  bottom: calc(env(safe-area-inset-bottom) + 124px);
+  max-width: 448px; margin: 0 auto;
+  padding: 22px;
+  background-color: #FFFBF6;
+  border-radius: 28px;
+  box-shadow: 6px 6px 0 var(--shadow);
+  transform: translateY(30px); opacity: 0; pointer-events: none;
+  transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .18s ease;
+}
+.sheet.show { transform: none; opacity: 1; pointer-events: auto; }
+.sheet .row { display: flex; align-items: center; gap: 16px; }
+.thumb {
+  width: 84px; height: 84px; flex: 0 0 84px; border-radius: 20px;
+  background: var(--peach) center / cover no-repeat;
+  box-shadow: 4px 4px 0 var(--peach-d);
+}
+.kcal { font-size: 44px; font-weight: 800; line-height: 1; color: var(--ink); }
+.pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+.pill {
+  border-radius: 18px; padding: 12px 0; text-align: center;
+  font-size: 22px; font-weight: 800; color: var(--ink);
+}
+.pill-p { background: var(--pink);     box-shadow: 4px 4px 0 var(--pink-d); }
+.pill-c { background: var(--lavender); box-shadow: 4px 4px 0 var(--lavender-d); }
+.pill-f { background: var(--mint);     box-shadow: 4px 4px 0 var(--mint-d); }
+.sheet .ok {
+  border: 2px solid rgba(107, 85, 96, 0.12);
+  margin: 20px auto 0; width: 64px; height: 64px; border-radius: 50%;
+  background-color: var(--pink); box-shadow: 4px 5px 0 var(--pink-d);
+  display: grid; place-items: center; cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.sheet .ok svg { width: 30px; height: 30px; stroke: #fff; stroke-width: 3.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sheet .ok:active { transform: translate(4px, 4px); box-shadow: 0 1px 0 var(--pink-d); }
+
+.dots { display: flex; justify-content: center; gap: 10px; padding: 14px 0; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; animation: bob .9s ease-in-out infinite; }
+.dots i:nth-child(1) { background: var(--pink-d); }
+.dots i:nth-child(2) { background: var(--lavender-d); animation-delay: .15s; }
+.dots i:nth-child(3) { background: var(--mint-d); animation-delay: .3s; }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+
+.miss { display: grid; place-items: center; padding: 8px 0; }
+.miss svg { width: 64px; height: 64px; stroke: var(--pink-d); stroke-width: 3; fill: none; stroke-linecap: round; animation: wobble .5s ease; }
+@keyframes wobble { 20%,60% { transform: rotate(-10deg); } 40%,80% { transform: rotate(10deg); } }
 </style>
 </head>
 <body>
@@ -146,9 +224,15 @@ html, body {
     </section>
   </main>
 
-  <button class="fab" aria-label="+">
+  <button class="fab" id="fab" aria-label="+">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
   </button>
+
+  <div class="scanner" id="scanner">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="viewfinder"></div>
+  </div>
+  <div class="sheet" id="sheet"></div>
 
   <script>
 document.querySelectorAll('.ring').forEach((ring) => {
@@ -160,6 +244,181 @@ document.querySelectorAll('.ring').forEach((ring) => {
     ring.style.strokeDashoffset = c * (1 - parseFloat(ring.dataset.value || 0));
   }));
 });
+
+// ---------- Local storage (IndexedDB) ----------
+const db = (() => {
+  let p;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const r = indexedDB.open('macros', 1);
+    r.onupgradeneeded = () => {
+      const s = r.result.createObjectStore('entries', { keyPath: 'id', autoIncrement: true });
+      s.createIndex('day', 'day');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  return {
+    async add(entry) {
+      const d = await open();
+      return new Promise((res, rej) => {
+        const t = d.transaction('entries', 'readwrite');
+        t.objectStore('entries').add(entry);
+        t.oncomplete = res; t.onerror = () => rej(t.error);
+      });
+    },
+  };
+})();
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+// ---------- Barcode scanner ----------
+const fab = document.getElementById('fab');
+const scanner = document.getElementById('scanner');
+const video = document.getElementById('video');
+const sheet = document.getElementById('sheet');
+const ICON_PLUS = fab.innerHTML;
+const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+
+let stream = null, detector = null, scanning = false, isOpen = false, current = null;
+
+function loadDetector() {
+  if (detector) return Promise.resolve(detector);
+  if ('BarcodeDetector' in window) {
+    return BarcodeDetector.getSupportedFormats().then((f) => {
+      if (FORMATS.every((x) => f.includes(x))) return (detector = new BarcodeDetector({ formats: FORMATS }));
+      return loadPonyfill();
+    }).catch(loadPonyfill);
+  }
+  return loadPonyfill();
+}
+function loadPonyfill() {
+  return new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/barcode-detector.js';
+    sc.onload = () => {
+      const api = window.BarcodeDetectionAPI;
+      api.prepareZXingModule({
+        overrides: { locateFile: (path, prefix) => path.endsWith('.wasm') ? new URL('vendor/' + path, location.href).href : prefix + path },
+        fireImmediately: true,
+      });
+      res(detector = new api.BarcodeDetector({ formats: FORMATS }));
+    };
+    sc.onerror = rej;
+    document.head.appendChild(sc);
+  });
+}
+
+async function openScanner() {
+  isOpen = true;
+  scanner.classList.add('open');
+  fab.classList.add('close');
+  fab.innerHTML = ICON_X;
+  const det = loadDetector();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    });
+  } catch (e) { showMiss(false); return; }
+  if (!isOpen) { stopCamera(); return; }
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+  try { await det; } catch (e) { showMiss(false); return; }
+  startLoop();
+}
+
+function stopCamera() {
+  scanning = false;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+  video.srcObject = null;
+}
+
+function closeScanner() {
+  isOpen = false;
+  stopCamera();
+  hideSheet();
+  scanner.classList.remove('open', 'paused');
+  fab.classList.remove('close');
+  fab.innerHTML = ICON_PLUS;
+}
+
+function startLoop() {
+  scanning = true;
+  scanner.classList.remove('paused');
+  const tick = async () => {
+    if (!scanning) return;
+    if (video.readyState >= 2) {
+      try {
+        const codes = await detector.detect(video);
+        if (scanning && codes.length) { onCode(codes[0].rawValue); return; }
+      } catch (e) {}
+    }
+    setTimeout(tick, 120);
+  };
+  tick();
+}
+
+async function onCode(code) {
+  scanning = false;
+  scanner.classList.add('paused');
+  if (navigator.vibrate) navigator.vibrate(40);
+  showSheet('<div class="dots"><i></i><i></i><i></i></div>');
+  const product = await lookup(code);
+  if (!isOpen) return;
+  if (!product) { showMiss(true); return; }
+  current = product;
+  const n = (v) => (v == null ? '–' : Math.round(v));
+  showSheet(
+    '<div class="row"><div class="thumb"' + (product.image ? ' style="background-image:url(\'' + product.image + '\')"' : '') + '></div>' +
+    '<div class="kcal">' + n(product.kcal) + '</div></div>' +
+    '<div class="pills"><div class="pill pill-p">' + n(product.protein) + '</div><div class="pill pill-c">' + n(product.carbs) + '</div><div class="pill pill-f">' + n(product.fat) + '</div></div>' +
+    '<button class="ok" id="ok" aria-label="✓"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>'
+  );
+  document.getElementById('ok').onclick = save;
+}
+
+async function lookup(code) {
+  try {
+    const fields = 'product_name,image_front_small_url,serving_size,serving_quantity,nutriments';
+    const r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=' + fields);
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.status !== 1 || !j.product) return null;
+    const p = j.product, nu = p.nutriments || {};
+    const perServing = nu['energy-kcal_serving'] != null || nu.proteins_serving != null;
+    const g = (k) => {
+      const v = perServing ? nu[k + '_serving'] : nu[k + '_100g'];
+      return v == null || v === '' ? null : Number(v);
+    };
+    let kcal = g('energy-kcal');
+    if (kcal == null) { const kj = g('energy-kj') ?? g('energy'); if (kj != null) kcal = kj / 4.184; }
+    return {
+      barcode: code,
+      name: p.product_name || '',
+      image: p.image_front_small_url || '',
+      basis: perServing ? (p.serving_size || 'serving') : '100g',
+      kcal, protein: g('proteins'), carbs: g('carbohydrates'), fat: g('fat'),
+    };
+  } catch (e) { return null; }
+}
+
+function showSheet(html) { sheet.innerHTML = html; sheet.classList.add('show'); }
+function hideSheet() { sheet.classList.remove('show'); current = null; }
+
+function showMiss(retry) {
+  showSheet('<div class="miss"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>');
+  if (retry) setTimeout(() => { if (isOpen) { hideSheet(); startLoop(); } }, 1400);
+}
+
+async function save() {
+  if (!current) return;
+  const p = current;
+  await db.add({ ...p, day: today(), ts: Date.now() });
+  closeScanner();
+}
+
+fab.addEventListener('click', () => (isOpen ? closeScanner() : openScanner()));
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
