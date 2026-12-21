@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="icon" type="image/png" href="icon-512.png?v=2">
 <link rel="preload" href="paper.png" as="image">
+<link rel="preload" href="fonts/gochi-hand.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 :root {
@@ -272,6 +273,44 @@ html, body {
 .food .fkcal { font-size: 24px; font-weight: 900; color: var(--ink); flex: 0 0 auto; }
 .food.new { animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
 @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Sticky-note menu on a food row */
+@font-face {
+  font-family: "Note Hand";
+  src: url("fonts/gochi-hand.woff2") format("woff2");
+  font-display: block;
+}
+.food { position: relative; cursor: pointer; }
+.food.has-note { z-index: 3; }
+.note {
+  position: absolute; top: 10px; right: 12px; z-index: 4;
+  width: 118px; height: 0; overflow: hidden;
+  border-radius: 3px 3px 6px 6px;
+  background-color: #FFF2A8;
+  background-image: var(--paper-tex); background-size: 200px 200px;
+  box-shadow: 4px 5px 0 #E8D77E;
+  transform: rotate(2.5deg); transform-origin: top right;
+  display: grid; place-items: center;
+  font-family: "Note Hand", "Bradley Hand", "Comic Sans MS", cursive;
+  font-size: 32px; line-height: 1; color: var(--ink);
+  transition: height .38s cubic-bezier(.3,.9,.3,1.05);
+}
+.note::before { /* strip of tape holding it on */
+  content: ""; position: absolute; top: -2px; left: 50%; width: 44px; height: 14px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(255, 255, 255, .55); box-shadow: 0 1px 0 rgba(107, 85, 96, .08);
+}
+.note::after { /* the rolled-up part travelling down as it unrolls */
+  content: ""; position: absolute; left: -2px; right: -2px; bottom: 0; height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(#FFF7C9, #F3E08A 55%, #E2CC6C);
+  box-shadow: 0 2px 2px rgba(107, 85, 96, .15);
+  transition: opacity .2s ease .3s;
+}
+.note.open { height: 84px; }
+.note.open::after { opacity: 0; }
+.note span { padding-top: 6px; transform: rotate(-4deg); }
+.food.gone { transition: opacity .25s ease, transform .25s ease; opacity: 0; transform: translateX(30px) rotate(1deg); }
 </style>
 </head>
 <body>
@@ -443,6 +482,14 @@ const db = (() => {
         const t = d.transaction('entries', 'readwrite');
         const r = t.objectStore('entries').add(entry);
         t.oncomplete = () => res(r.result); t.onerror = () => rej(t.error);
+      });
+    },
+    async remove(id) {
+      const d = await open();
+      return new Promise((res, rej) => {
+        const t = d.transaction('entries', 'readwrite');
+        t.objectStore('entries').delete(id);
+        t.oncomplete = res; t.onerror = () => rej(t.error);
       });
     },
     async byDay(day) {
@@ -703,6 +750,39 @@ async function renderFoods(newId) {
   }
 }
 renderFoods();
+
+// Tap a food: a sticky note unrolls from the right with "delete".
+function closeNotes(except) {
+  foodsEl.querySelectorAll('.note.open').forEach((n) => {
+    if (n === except) return;
+    n.classList.remove('open');
+    const row = n.parentElement;
+    setTimeout(() => { if (!n.classList.contains('open')) { n.remove(); row.classList.remove('has-note'); } }, 400);
+  });
+}
+foodsEl.addEventListener('click', async (e) => {
+  const note = e.target.closest('.note');
+  if (note) {
+    e.stopPropagation();
+    const row = note.parentElement;
+    row.classList.add('gone');
+    await db.remove(Number(row.dataset.id));
+    setTimeout(() => renderFoods(null), 250);
+    return;
+  }
+  const row = e.target.closest('.food');
+  if (!row) return;
+  e.stopPropagation();
+  const existing = row.querySelector('.note');
+  if (existing && existing.classList.contains('open')) { closeNotes(); return; }
+  closeNotes();
+  const n = existing || document.createElement('div');
+  if (!existing) { n.className = 'note'; n.innerHTML = '<span>delete</span>'; row.appendChild(n); }
+  row.classList.add('has-note');
+  requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('open')));
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.food')) closeNotes(); });
+
 // Show the new day's list if the app is reopened after midnight.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderFoods(); });
 
