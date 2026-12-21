@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#FBF6EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>&#8203;</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <section class="card chart-card">
+      <svg class="rings" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="track" cx="100" cy="100" r="84"/>
+        <circle class="ring ring-protein" cx="100" cy="100" r="84" data-value="0.72"/>
+        <circle class="track" cx="100" cy="100" r="62"/>
+        <circle class="ring ring-carbs" cx="100" cy="100" r="62" data-value="0.55"/>
+        <circle class="track" cx="100" cy="100" r="40"/>
+        <circle class="ring ring-fat" cx="100" cy="100" r="40" data-value="0.38"/>
+      </svg>
+    </section>
+
+    <section class="grid">
+      <button class="tile tile-pink" aria-label="1"></button>
+      <button class="tile tile-lavender" aria-label="2"></button>
+      <button class="tile tile-mint" aria-label="3"></button>
+      <button class="tile tile-peach" aria-label="4"></button>
+    </section>
+  </main>
+
+  <button class="fab" aria-label="+">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <script src="app.js"></script>
+</body>
+</html>
