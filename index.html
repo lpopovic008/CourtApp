@@ -170,11 +170,12 @@ html, body {
 /* Scanner overlay */
 .scanner {
   position: fixed; inset: 0; z-index: 10;
-  background: #2E2629;
-  opacity: 0; pointer-events: none;
-  transition: opacity .18s ease;
+  /* paper colour, not dark: iPhone tints the status bar from what is at the top */
+  background-color: var(--paper);
+  opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity .18s ease, visibility 0s linear .18s;
 }
-.scanner.open { opacity: 1; pointer-events: auto; }
+.scanner.open { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .18s ease; }
 .scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .viewfinder {
   position: absolute; left: 50%; top: 42%;
