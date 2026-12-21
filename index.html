@@ -319,6 +319,7 @@ html, body {
 // Placeholder daily targets (grams) until real goals are set.
 const TARGETS = { protein: 150, carbs: 200, fat: 65 };
 const MEAL_GAP = 30 * 60 * 1000; // foods within 30 min = one marker session
+const PAPER_GAP = 2.6;            // bare paper left between meal blocks
 const BAND = 16;
 const SVGNS = 'http://www.w3.org/2000/svg';
 const drawn = {}; // ring+meal -> number of strokes already shown
@@ -362,8 +363,10 @@ function mealStrokes(r, s0, s1, seed) {
     patchStarts.push(strokes.length);
     let forward = rand() < 0.5;
     offsets.forEach((off, i) => {
-      const from = Math.max(s0 - 1.5, a - 1 + j(3.5));
-      const to = b === s1 ? s1 + rand() * 1.2 : b + 1 + j(3.5);
+      // keep the whole stroke (incl. its round tip) inside this meal's stretch
+      const lo = s0 + width / 2, hi = Math.max(lo, s1 - width / 2);
+      const from = Math.min(hi, Math.max(lo, a - 1 + j(3.5)));
+      const to = Math.max(from, Math.min(hi, b === s1 ? hi - rand() * 0.8 : b + 1 + j(3.5)));
       const [sa, sb] = forward ? [from, to] : [to, from];
       const r1 = r + off + j(0.5) - lean / 2, r2 = r + off + j(0.5) + lean / 2;
       const n = Math.max(3, Math.ceil(Math.abs(sb - sa) / 4));
@@ -393,6 +396,7 @@ function renderRings(items, animateAll) {
     let pos = 0, delay = 0;
     const msPerUnit = animateAll ? 0.9 : 3.2;
     meals.forEach((m) => {
+      if (pos > 0) pos += PAPER_GAP;
       const grams = m.items.reduce((t, f) => t + (Number(f[key]) || 0), 0);
       const len = Math.min(C - pos, (grams / TARGETS[key]) * C);
       if (len <= 0.5) return;
