@@ -385,17 +385,11 @@ function loadPonyfill() {
   });
 }
 
-// Keep one camera stream for the whole visit so the browser only asks once.
-// Between scans the track is disabled (camera paused) instead of stopped.
 async function getCamera() {
-  const live = stream && stream.getVideoTracks().some((t) => t.readyState === 'live');
-  if (!live) {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-    });
-  }
-  stream.getTracks().forEach((t) => { t.enabled = true; });
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+  });
   return stream;
 }
 
@@ -406,17 +400,11 @@ async function openScanner() {
   fab.innerHTML = ICON_X;
   const det = loadDetector();
   try { await getCamera(); } catch (e) { showMiss(false); return; }
-  if (!isOpen) { pauseCamera(); return; }
-  if (video.srcObject !== stream) video.srcObject = stream;
+  if (!isOpen) { releaseCamera(); return; }
+  video.srcObject = stream;
   await video.play().catch(() => {});
   try { await det; } catch (e) { showMiss(false); return; }
   startLoop();
-}
-
-function pauseCamera() {
-  scanning = false;
-  video.pause();
-  if (stream) stream.getTracks().forEach((t) => { t.enabled = false; });
 }
 
 function releaseCamera() {
@@ -428,7 +416,7 @@ function releaseCamera() {
 
 function closeScanner() {
   isOpen = false;
-  pauseCamera();
+  releaseCamera();
   hideSheet();
   scanner.classList.remove('open', 'paused');
   fab.classList.remove('close');
