@@ -88,6 +88,9 @@ html, body {
 .ring-protein path { stroke: #F08FAD; }
 .ring-carbs   path { stroke: #AE8FE6; }
 .ring-fat     path { stroke: #6FCCA8; }
+.ring-protein path.streak { stroke: #B8506F; }
+.ring-carbs   path.streak { stroke: #6E4FC0; }
+.ring-fat     path.streak { stroke: #2E9670; }
 .rings path.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: draw .07s ease-in-out forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 
@@ -343,8 +346,8 @@ function mealStrokes(r, s0, s1, seed) {
   const rand = rng(seed);
   const j = (n) => (rand() - 0.5) * 2 * n;
   const rows = 4;
-  const width = 6.6 + rand() * 0.6;
-  const alpha = 0.5 + rand() * 0.06;
+  const width = 7.2 + rand() * 0.5;
+  const alpha = 0.8 + rand() * 0.05;
   const lean = j(1.2);                       // this session's slight hand tilt
   const outerFirst = rand() < 0.5;
   const offsets = [];
@@ -369,7 +372,9 @@ function mealStrokes(r, s0, s1, seed) {
         const t = k / n, sArc = sa + (sb - sa) * t, rr = r1 + (r2 - r1) * (forward ? t : 1 - t) + Math.sin(t * Math.PI) * j(0.6);
         d += (k ? 'L' : 'M') + (100 + rr * Math.cos(sArc / r)).toFixed(2) + ',' + (100 + rr * Math.sin(sArc / r)).toFixed(2);
       }
-      strokes.push({ d, len: Math.abs(sb - sa), w: width + j(0.3), o: alpha + j(0.04) });
+      strokes.push({ d, len: Math.abs(sb - sa), w: width + j(0.3), o: alpha + j(0.05) });
+      // now and then the marker leaves a faint streak inside its stroke
+      if (rand() < 0.35) strokes.push({ d, len: Math.abs(sb - sa), w: 0.7 + rand() * 0.8, o: 0.12 + rand() * 0.12, streak: true });
       forward = !forward;
     });
     a = b - 1.5;                               // next section overlaps this one a little
@@ -400,6 +405,7 @@ function renderRings(items, animateAll) {
         el.setAttribute('stroke-width', st.w.toFixed(2));
         el.setAttribute('stroke-opacity', st.o.toFixed(2));
         el.setAttribute('pathLength', '1');
+        if (st.streak) el.classList.add('streak');
         if (i >= seen) {
           const dur = Math.max(40, st.len * msPerUnit);
           el.classList.add('draw');
