@@ -385,8 +385,8 @@ html, body {
 .picker.open { transform: none; visibility: visible; transition: transform .42s cubic-bezier(.2,.85,.25,1); }
 .block {
   border-radius: 24px; padding: 12px; min-height: 0;
-  display: flex; gap: 10px; align-items: stretch;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  container-type: size; /* the box never grows; photos are sized from it */
+  overflow: hidden;
   background-image: var(--paper-tex); background-size: 200px 200px;
   border: 2px solid rgba(107, 85, 96, 0.12);
 }
@@ -394,9 +394,17 @@ html, body {
 .block-1 { background-color: var(--lavender); box-shadow: 6px 6px 0 var(--lavender-d); }
 .block-2 { background-color: var(--mint);     box-shadow: 6px 6px 0 var(--mint-d); }
 .block-3 { background-color: var(--peach);    box-shadow: 6px 6px 0 var(--peach-d); }
-.block::-webkit-scrollbar { display: none; }
+/* 4 across x 2 down fit without scrolling; extra rows scroll inside the box */
+.picks {
+  --pic: min(calc((100cqw - 30px) / 4), calc((100cqh - 10px) / 2));
+  height: 100cqh;
+  display: grid; grid-template-columns: repeat(4, var(--pic)); grid-auto-rows: var(--pic);
+  gap: 10px; justify-content: space-between; align-content: start;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;
+}
+.picks::-webkit-scrollbar { display: none; }
 .pick {
-  height: 100%; aspect-ratio: 1; flex: 0 0 auto; border-radius: 16px; cursor: pointer;
+  width: 100%; height: 100%; border-radius: 14px; cursor: pointer;
   background: #FFFBF6 center / cover no-repeat;
   border: 2px solid rgba(255, 255, 255, .7);
   box-shadow: 3px 3px 0 rgba(107, 85, 96, .18);
@@ -1193,11 +1201,11 @@ async function fillBlocks() {
     const items = [...per[slot].values()]
       .map((it) => ({ ...it, score: it.count + 6 / (1 + (now - it.last) / 864e5) }))
       .sort((a, z) => z.score - a.score)
-      .slice(0, 8);
-    b.innerHTML = items.map((it) =>
+      .slice(0, 40);
+    b.innerHTML = '<div class="picks">' + items.map((it) =>
       '<div class="pick" data-key="' + esc(it.key) + '"' +
       (it.entry.image ? ' style="background-image:url(&quot;' + esc(it.entry.image) + '&quot;)"' : '') + '></div>'
-    ).join('');
+    ).join('') + '</div>';
     b._items = items;
   });
 }
