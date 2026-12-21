@@ -73,7 +73,7 @@ html, body {
 }
 
 .chart-card {
-  padding: 18px 16px 18px 20px;
+  padding: 10px 14px 10px 20px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -85,6 +85,7 @@ html, body {
 .goals {
   align-self: stretch;
   display: flex; flex-direction: column; justify-content: space-between;
+  padding: 4px 0;
   font-family: "Gloria Hallelujah", "Bradley Hand", cursive;
   color: var(--ink);
   min-width: 0;
@@ -95,9 +96,9 @@ html, body {
   cursor: pointer; white-space: nowrap;
 }
 .goal:active { background: rgba(107, 85, 96, 0.06); }
-.goal .dot { width: 11px; height: 11px; margin-right: 8px; }
-.goal-kcal { font-size: 32px; line-height: 1.2; }
-.goal-macro { font-size: 21px; line-height: 1.4; }
+.goal .dot { width: 12px; height: 12px; margin-right: 9px; }
+.goal-kcal { font-size: 36px; line-height: 1.1; }
+.goal-macro { font-size: 25px; line-height: 1.15; }
 .goal .val { display: inline-block; }
 .goal .val.bump { animation: bump .45s ease; }
 @keyframes bump { 40% { transform: scale(1.18); color: #B8506F; } }
@@ -357,11 +358,9 @@ html, body {
     <section class="card chart-card">
       <div class="goals" id="goals">
         <div class="goal goal-kcal" data-field="kcal"><span class="val"></span></div>
-        <div>
-          <div class="goal goal-macro" data-field="protein"><i class="dot dot-p"></i><span class="val"></span></div>
-          <div class="goal goal-macro" data-field="carbs"><i class="dot dot-c"></i><span class="val"></span></div>
-          <div class="goal goal-macro" data-field="fat"><i class="dot dot-f"></i><span class="val"></span></div>
-        </div>
+        <div class="goal goal-macro" data-field="protein"><i class="dot dot-p"></i><span class="val"></span></div>
+        <div class="goal goal-macro" data-field="carbs"><i class="dot dot-c"></i><span class="val"></span></div>
+        <div class="goal goal-macro" data-field="fat"><i class="dot dot-f"></i><span class="val"></span></div>
       </div>
       <svg class="rings" id="rings" viewBox="0 0 200 200" aria-hidden="true">
         <defs>
