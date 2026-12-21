@@ -341,26 +341,41 @@ function loadPonyfill() {
   });
 }
 
+// Keep one camera stream for the whole visit so the browser only asks once.
+// Between scans the track is disabled (camera paused) instead of stopped.
+async function getCamera() {
+  const live = stream && stream.getVideoTracks().some((t) => t.readyState === 'live');
+  if (!live) {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    });
+  }
+  stream.getTracks().forEach((t) => { t.enabled = true; });
+  return stream;
+}
+
 async function openScanner() {
   isOpen = true;
   scanner.classList.add('open');
   fab.classList.add('close');
   fab.innerHTML = ICON_X;
   const det = loadDetector();
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-    });
-  } catch (e) { showMiss(false); return; }
-  if (!isOpen) { stopCamera(); return; }
-  video.srcObject = stream;
+  try { await getCamera(); } catch (e) { showMiss(false); return; }
+  if (!isOpen) { pauseCamera(); return; }
+  if (video.srcObject !== stream) video.srcObject = stream;
   await video.play().catch(() => {});
   try { await det; } catch (e) { showMiss(false); return; }
   startLoop();
 }
 
-function stopCamera() {
+function pauseCamera() {
+  scanning = false;
+  video.pause();
+  if (stream) stream.getTracks().forEach((t) => { t.enabled = false; });
+}
+
+function releaseCamera() {
   scanning = false;
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
@@ -369,12 +384,17 @@ function stopCamera() {
 
 function closeScanner() {
   isOpen = false;
-  stopCamera();
+  pauseCamera();
   hideSheet();
   scanner.classList.remove('open', 'paused');
   fab.classList.remove('close');
   fab.innerHTML = ICON_PLUS;
 }
+
+// When the app goes to the background, fully let go of the camera.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (isOpen) closeScanner(); releaseCamera(); }
+});
 
 function startLoop() {
   scanning = true;

@@ -1,5 +1,5 @@
 // Serve instantly from cache, refresh the cache in the background.
-const CACHE = 'app-v3';
+const CACHE = 'app-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png',
   'vendor/barcode-detector.js', 'vendor/zxing_reader.wasm'];
 
