@@ -157,16 +157,16 @@ html, body {
   width: 76px;
   height: 76px;
   border-radius: 50%;
-  background-color: var(--pink);
-  box-shadow: 5px 6px 0 var(--pink-d);
+  background-color: var(--mint);
+  box-shadow: 5px 6px 0 var(--mint-d);
   transform: translateX(-50%);
   display: grid;
   place-items: center;
   cursor: pointer;
   transition: transform .12s ease, box-shadow .12s ease;
 }
-.fab svg { width: 34px; height: 34px; stroke: #FFFFFF; stroke-width: 3.2; stroke-linecap: round; fill: none; filter: drop-shadow(1px 1px 0 var(--pink-d)); }
-.fab:active { transform: translate(calc(-50% + 4px), 5px); box-shadow: 1px 1px 0 var(--pink-d); }
+.fab svg { width: 34px; height: 34px; stroke: #FFFFFF; stroke-width: 3.2; stroke-linecap: round; fill: none; filter: drop-shadow(1px 1px 0 var(--mint-d)); }
+.fab:active { transform: translate(calc(-50% + 4px), 5px); box-shadow: 1px 1px 0 var(--mint-d); }
 
 /* Scanner overlay */
 .scanner {
@@ -413,7 +413,7 @@ html, body {
   position: fixed; z-index: 13;
   right: 24px; bottom: calc(env(safe-area-inset-bottom) + 34px);
   width: 56px; height: 56px; border-radius: 50%;
-  background-color: var(--mint); box-shadow: 4px 5px 0 var(--mint-d);
+  background-color: var(--pink); box-shadow: 4px 5px 0 var(--pink-d);
   background-image: var(--paper-tex); background-size: 200px 200px;
   border: 2px solid rgba(107, 85, 96, 0.12);
   display: grid; place-items: center; cursor: pointer;
@@ -421,8 +421,8 @@ html, body {
   transition: transform .2s cubic-bezier(.3,1.4,.5,1), box-shadow .12s ease;
 }
 .xbtn.show { transform: scale(1); pointer-events: auto; }
-.xbtn.show:active { transform: translate(3px, 4px); box-shadow: 1px 1px 0 var(--mint-d); }
-.xbtn svg { width: 24px; height: 24px; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; fill: none; filter: drop-shadow(1px 1px 0 var(--mint-d)); }
+.xbtn.show:active { transform: translate(3px, 4px); box-shadow: 1px 1px 0 var(--pink-d); }
+.xbtn svg { width: 24px; height: 24px; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; fill: none; filter: drop-shadow(1px 1px 0 var(--pink-d)); }
 .sheet .ok.slot-0 { background-color: var(--pink);     box-shadow: 3px 4px 0 var(--pink-d); }
 .sheet .ok.slot-1 { background-color: var(--lavender); box-shadow: 3px 4px 0 var(--lavender-d); }
 .sheet .ok.slot-2 { background-color: var(--mint);     box-shadow: 3px 4px 0 var(--mint-d); }
