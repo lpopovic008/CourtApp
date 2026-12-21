@@ -435,6 +435,38 @@ html, body {
 .sheet .ok.slot-1 { background-color: var(--lavender); box-shadow: 3px 4px 0 var(--lavender-d); }
 .sheet .ok.slot-2 { background-color: var(--mint);     box-shadow: 3px 4px 0 var(--mint-d); }
 .sheet .ok.slot-3 { background-color: var(--peach);    box-shadow: 3px 4px 0 var(--peach-d); }
+
+/* ===== Sections as loose pieces of paper on the paper background ===== */
+:root {
+  --lift: 0 1px 1px rgba(90, 66, 56, .10), 0 3px 6px rgba(90, 66, 56, .09), 0 12px 20px -8px rgba(90, 66, 56, .22);
+  --lift-low: 0 1px 1px rgba(90, 66, 56, .12), 0 2px 3px rgba(90, 66, 56, .10);
+}
+.card, .tile, .food, .block, .sheet {
+  border: 0;
+  border-radius: 3px;
+  box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .35);
+  transform: rotate(var(--tilt, 0deg));
+}
+.chart-card { --tilt: -0.5deg; }
+.tile:nth-child(1), .block-0 { --tilt: 0.45deg; }
+.tile:nth-child(2), .block-1 { --tilt: -0.35deg; }
+.tile:nth-child(3), .block-2 { --tilt: 0.3deg; }
+.tile:nth-child(4), .block-3 { --tilt: -0.5deg; }
+.food:nth-child(odd)  { --tilt: -0.35deg; }
+.food:nth-child(even) { --tilt: 0.3deg; }
+.tile-pink, .tile-lavender, .tile-mint, .tile-peach,
+.block-0, .block-1, .block-2, .block-3 { box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .3); }
+.tile:active { transform: rotate(var(--tilt)) translateY(1px); box-shadow: var(--lift-low); }
+.food.new { animation: pop-paper .45s cubic-bezier(.2,1.4,.4,1); }
+@keyframes pop-paper { from { transform: rotate(var(--tilt)) scale(.85); opacity: 0; } to { transform: rotate(var(--tilt)); opacity: 1; } }
+.food.gone { transform: rotate(var(--tilt)) translateX(30px); }
+/* the label sheet slides in, then sits like a sheet laid on top */
+.sheet { transform: translateY(30px); }
+.sheet.show { transform: rotate(-0.3deg); }
+.block { border-radius: 3px; }
+.picker { box-shadow: 0 -2px 4px rgba(90, 66, 56, .08), 0 -14px 30px rgba(90, 66, 56, .16); }
+.pick { border-radius: 4px; }
+.food .fthumb, .thumb { border-radius: 4px; box-shadow: var(--lift-low); }
 </style>
 </head>
 <body>
