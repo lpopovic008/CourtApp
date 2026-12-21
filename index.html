@@ -83,12 +83,12 @@ html, body {
   transform: rotate(-90deg);
 }
 .rings .track { fill: none; stroke: #F4ECE3; stroke-width: 16; opacity: .7; }
-/* Marker strokes: each line is one pass of the marker, back and forth */
-.rings line { stroke-linecap: round; fill: none; }
-.ring-protein line { stroke: #F08FAD; }
-.ring-carbs   line { stroke: #AE8FE6; }
-.ring-fat     line { stroke: #6FCCA8; }
-.rings line.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: draw .07s linear forwards; }
+/* Marker strokes: back and forth along the ring, section by section */
+.rings .ring path { stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.ring-protein path { stroke: #F08FAD; }
+.ring-carbs   path { stroke: #AE8FE6; }
+.ring-fat     path { stroke: #6FCCA8; }
+.rings path.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: draw .07s ease-in-out forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 
 /* 2x2 grid */
@@ -336,26 +336,48 @@ function groupMeals(items) {
   return meals;
 }
 
-// Back-and-forth strokes across the band from arc length s0 to s1.
+// One meal = one marker session. The marker colours the ring in small
+// sections: in each section it scribbles back and forth along the ring,
+// row by row across the band, then moves on to the next section.
 function mealStrokes(r, s0, s1, seed) {
   const rand = rng(seed);
-  const slant = (rand() < 0.5 ? -1 : 1) * (4 + rand() * 3);     // each session leans its own way
-  const step = 2.5 + rand() * 0.5;
-  const width = 6 + rand() * 0.8;
-  const alpha = 0.3 + rand() * 0.06;
-  const rIn = r - BAND / 2 - 1.5, rOut = r + BAND / 2 + 1.5;   // overshoot, trimmed by the clip
-  const out = [];
-  const lo = Math.min(0, slant), hi = Math.max(0, slant);
-  let s = s0 - hi, down = true;            // start and finish past the edges so corners are filled
-  do {
-    const sa = s + (rand() - 0.5) * 0.4, sb = s + slant + (rand() - 0.5) * 0.5;
-    const [ra, rb] = down ? [rIn, rOut] : [rOut, rIn];
-    const [aa, ab] = down ? [sa, sb] : [sb, sa];
-    out.push({ x1: 100 + ra * Math.cos(aa / r), y1: 100 + ra * Math.sin(aa / r), x2: 100 + rb * Math.cos(ab / r), y2: 100 + rb * Math.sin(ab / r), w: width + (rand() - 0.5) * 0.5, o: alpha + (rand() - 0.5) * 0.05 });
-    s += step * (0.9 + rand() * 0.2);
-    down = !down;
-  } while (s + lo < s1);
-  return out;
+  const j = (n) => (rand() - 0.5) * 2 * n;
+  const rows = 4;
+  const width = 6.6 + rand() * 0.6;
+  const alpha = 0.5 + rand() * 0.06;
+  const lean = j(1.2);                       // this session's slight hand tilt
+  const outerFirst = rand() < 0.5;
+  const offsets = [];
+  for (let i = 0; i < rows; i++) offsets.push(-BAND / 2 + 2.6 + (i * (BAND - 5.2)) / (rows - 1));
+  if (outerFirst) offsets.reverse();
+
+  const strokes = [], patchStarts = [];
+  let a = s0;
+  while (a < s1 - 0.5) {
+    const len = 28 + rand() * 14;
+    const b = Math.min(s1, a + len);
+    patchStarts.push(strokes.length);
+    let forward = rand() < 0.5;
+    offsets.forEach((off, i) => {
+      const from = Math.max(s0 - 1.5, a - 1 + j(3.5));
+      const to = b === s1 ? s1 + rand() * 1.2 : b + 1 + j(3.5);
+      const [sa, sb] = forward ? [from, to] : [to, from];
+      const r1 = r + off + j(0.5) - lean / 2, r2 = r + off + j(0.5) + lean / 2;
+      const n = Math.max(3, Math.ceil(Math.abs(sb - sa) / 4));
+      let d = '';
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, sArc = sa + (sb - sa) * t, rr = r1 + (r2 - r1) * (forward ? t : 1 - t) + Math.sin(t * Math.PI) * j(0.6);
+        d += (k ? 'L' : 'M') + (100 + rr * Math.cos(sArc / r)).toFixed(2) + ',' + (100 + rr * Math.sin(sArc / r)).toFixed(2);
+      }
+      strokes.push({ d, len: Math.abs(sb - sa), w: width + j(0.3), o: alpha + j(0.04) });
+      forward = !forward;
+    });
+    a = b - 1.5;                               // next section overlaps this one a little
+    if (b === s1) break;
+  }
+  // strokes in the last section get redrawn if the meal grows
+  strokes.stable = patchStarts.length ? patchStarts[patchStarts.length - 1] : 0;
+  return strokes;
 }
 
 function renderRings(items, animateAll) {
@@ -364,27 +386,30 @@ function renderRings(items, animateAll) {
     const key = g.dataset.key, r = +g.dataset.r, C = 2 * Math.PI * r;
     g.textContent = '';
     let pos = 0, delay = 0;
-    const perLine = animateAll ? 4 : 16;
-    meals.forEach((m, mi) => {
+    const msPerUnit = animateAll ? 0.9 : 3.2;
+    meals.forEach((m) => {
       const grams = m.items.reduce((t, f) => t + (Number(f[key]) || 0), 0);
       const len = Math.min(C - pos, (grams / TARGETS[key]) * C);
       if (len <= 0.5) return;
-      // overlap the previous session a little so the seam shows
-      const start = pos;
-      const strokes = mealStrokes(r, start, pos + len, m.id * 7 + key.length);
+      const strokes = mealStrokes(r, pos, pos + len, m.id * 7 + key.length);
       const id = key + ':' + m.id;
       const seen = animateAll ? 0 : (drawn[id] || 0);
       strokes.forEach((st, i) => {
-        const l = document.createElementNS(SVGNS, 'line');
-        l.setAttribute('x1', st.x1.toFixed(2)); l.setAttribute('y1', st.y1.toFixed(2));
-        l.setAttribute('x2', st.x2.toFixed(2)); l.setAttribute('y2', st.y2.toFixed(2));
-        l.setAttribute('stroke-width', st.w.toFixed(2));
-        l.setAttribute('stroke-opacity', st.o.toFixed(2));
-        l.setAttribute('pathLength', '1');
-        if (i >= seen) { l.classList.add('draw'); l.style.animationDelay = (delay += perLine) + 'ms'; }
-        g.appendChild(l);
+        const el = document.createElementNS(SVGNS, 'path');
+        el.setAttribute('d', st.d);
+        el.setAttribute('stroke-width', st.w.toFixed(2));
+        el.setAttribute('stroke-opacity', st.o.toFixed(2));
+        el.setAttribute('pathLength', '1');
+        if (i >= seen) {
+          const dur = Math.max(40, st.len * msPerUnit);
+          el.classList.add('draw');
+          el.style.animationDelay = delay + 'ms';
+          el.style.animationDuration = dur + 'ms';
+          delay += dur * 0.85;
+        }
+        g.appendChild(el);
       });
-      drawn[id] = strokes.length;
+      drawn[id] = strokes.stable;
       pos += len;
     });
   });
