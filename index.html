@@ -786,7 +786,7 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 
 /* Stack: only the top paper shows; the rest sit right under it with corners poking out */
 .tile .food { transition: none !important; }
-.tile:not(.open) .food + .food { margin-top: -80px !important; }
+.tile:not(.open) .food + .food { margin-top: -92px !important; }
 .tile:not(.open) .food { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
 .tile:not(.open) .food.deep { visibility: hidden; }
 .tile:not(.open) .food:not(.top) .fmain, .tile:not(.open) .food:not(.top) .fthumb { visibility: hidden; }
@@ -1585,7 +1585,7 @@ async function renderFoods(newId) {
   const tilt = (id, k) => { const x = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453; return ((x - Math.floor(x)) * 2 - 1); };
   const row = (f, i) =>
     '<div class="food' + (f.id === newId ? ' new' : '') + (i >= 3 ? ' deep' : '') + (i === 0 ? ' top' : '') + '" data-id="' + f.id + '" style="--tilt:' + (tilt(f.id, 1) * 0.5).toFixed(2) + 'deg;--rot:' +
-      (tilt(f.id, 2) * (i ? 3.4 : 0.8)).toFixed(2) + 'deg;--dx:' + (i ? tilt(f.id, 3) * 6 : 0).toFixed(1) + 'px;--dy:' + (i ? 2 + Math.abs(tilt(f.id, 4)) * 4 : 0).toFixed(1) + 'px;z-index:' + (50 - i) + '">' +
+      (i === 1 || i === 2 ? (i === 1 ? 1 : -1) * (1.6 + Math.abs(tilt(f.id, 2)) * 1.6) : i ? 0 : 0.3).toFixed(2) + 'deg;--dx:0px;--dy:0px;z-index:' + (50 - i) + '">' +
       '<div class="fthumb"' + (f.image ? ' style="background-image:url(&quot;' + esc(f.image) + '&quot;)"' : '') + '></div>' +
       '<div class="fmain"><div class="fname">' + esc(f.name || f.barcode || '') + '</div>' +
         '<div class="fmac"><span><i class="dot dot-p"></i>' + n(f.protein) + '</span>' +
