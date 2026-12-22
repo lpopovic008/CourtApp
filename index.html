@@ -944,6 +944,13 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .rbox { flex: 0 0 auto; height: 96px; }
 .rcol:first-child .rbox { transform: rotate(-0.4deg); }
 .rcol:last-child .rbox { transform: rotate(0.35deg); }
+
+/* Note height follows how many choices it holds */
+.note.open { height: 60px !important; }
+.note.two.open { height: 104px !important; }
+.note { display: flex !important; flex-direction: column; justify-content: center; align-items: center; }
+.note span { padding-top: 0 !important; }
+.note.two .nedit { padding-top: 0 !important; }
 </style>
 </head>
 <body>
@@ -1913,8 +1920,7 @@ function openNote(row, html, cls) {
   if (!existing) { n.className = 'note' + (cls ? ' ' + cls : ''); n.innerHTML = html; row.appendChild(n); }
   row.classList.add('has-note');
   // hang the note just below the calories number
-  const kcal = row.classList.contains('tile') ? null : row.querySelector('.fkcal');
-  n.style.top = kcal ? (kcal.offsetTop + kcal.offsetHeight + 2) + 'px' : '10px';
+  n.style.top = '6px';            // sits on the right side of the item; only longer notes hang off
   requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('open')));
   return n;
 }
@@ -1943,7 +1949,7 @@ foodsEl.addEventListener('click', async (e) => {
 });
 
 // Scroll so the whole unrolled note sits above the + button.
-const NOTE_H = 124;
+const NOTE_H = 64;
 function revealNote(n) {
   const top = n.getBoundingClientRect().top;
   const limit = appEl.getBoundingClientRect().bottom - 16;
