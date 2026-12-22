@@ -1008,6 +1008,10 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .qx svg { width: 34px; height: 34px; }
 .qx svg path { stroke: #E3869F; stroke-width: 7.5 !important; }
 .qx:active { transform: scale(.85); }
+
+.radd { display: flex; justify-content: center; gap: 40px; margin-top: 12px; }
+.radd .rtool { width: 52px; height: 52px; }
+.radd .rtool svg { width: 48px; height: 48px; }
 </style>
 </head>
 <body>
@@ -1067,12 +1071,14 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
       <label class="cline cname"><input id="rName" type="text" autocomplete="off" enterkeyhint="done"></label>
       <div class="rtot" id="rTot"></div>
       <div class="ings" id="rIngs"></div>
+      <div class="radd">
+        <button class="rtool" id="rScan" aria-label="▥"></button>
+        <button class="rtool" id="rFind" aria-label="⌕"></button>
+      </div>
       <div class="portion rbot">
         <label class="amt-line"><input id="rAmt" type="text" inputmode="decimal" autocomplete="off" value="0"></label>
         <span class="unit-wrap"><span id="rUnitTxt">g</span><select id="rUnit"><option value="g">g</option><option value="oz">oz</option></select></span>
         <span class="gap"></span>
-        <button class="rtool" id="rScan" aria-label="▥"></button>
-        <button class="rtool" id="rFind" aria-label="⌕"></button>
         <button class="ok" id="rOk" aria-label="✓"></button>
       </div>
     </div>
