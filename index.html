@@ -1025,6 +1025,22 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .food .fthumb, .thumb, .pick { background-color: #FFFBF6 !important; }
 .food .fthumb:not([style]), .thumb:not([style]), .pick:not([style]) { background-image: var(--paper-tex) !important; background-size: 200px 200px !important; }
 .sheet .unit-wrap .uunder { bottom: 9.3px; }
+
+/* Year grid: pink drawn boxes, filled from the bottom by protein */
+.months { scroll-snap-type: x mandatory; }
+.year { flex: 0 0 100%; scroll-snap-align: start; display: grid; place-items: center; height: 100%; }
+.ygrid { display: block; overflow: visible; }
+.ygrid .mlet { font: 400 11px "Gloria Hallelujah", "Bradley Hand", cursive; fill: #D46F90; dominant-baseline: central; }
+.ygrid .hit { fill: transparent; }
+.ygrid .bline { fill: none; stroke: #E3869F; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .85; }
+.ygrid .pfill { fill: #F2A7BC; fill-opacity: .85; }
+.ygrid .today .tbg { fill: #CFE3F4; }
+.ygrid .today .pfill { fill: #8FB8DD; }
+.ygrid .today .bline { stroke: #7FA9D2; stroke-width: 1.4; }
+.ygrid .viewed .bline { stroke: #B4566F; stroke-width: 1.8; }
+.ygrid .later { opacity: .35; }
+.ygrid .dbox { cursor: pointer; }
+.ygrid .later { cursor: default; }
 </style>
 </head>
 <body>
@@ -1810,40 +1826,67 @@ function showDate() {
 }
 showDate();
 
-// ---------- Calendar over the rings: two months side by side, swipe back ----------
+// ---------- Calendar over the rings: the year as a 12 × 31 grid of drawn boxes ----------
+// Each box fills from the bottom by how much of that day's protein goal was eaten.
+// Today is pastel blue. Swipe right for earlier years. Tap a box to see that day.
 const calEl = document.getElementById('cal'), monthsEl = document.getElementById('months');
-const CAL_MONTHS = 36;
-const CIRCLE = '<svg class="ring-mark" viewBox="0 0 40 40"><path d="M22 6.5 C30 6 35.5 12 34.8 20.5 C34 29 27.5 34.4 19.6 34 C11.6 33.6 5.8 27.8 6.2 19.6 C6.6 11.8 12.4 6.6 20.6 6.2 C24 6 26.5 7.4 28.2 8.6"/></svg>';
-function buildCal() {
-  const now = new Date(), t = today();
+const MONTH_LETTERS = 'JFMAMJJASOND';
+function boxPath(x, y, w, h, r, rnd) {   // a rounded box, drawn by hand (each side a little off)
+  const j = () => (rnd() - 0.5) * 0.7;
+  const a = [x + j(), y + j()], b = [x + w + j(), y + j()], c = [x + w + j(), y + h + j()], d = [x + j(), y + h + j()];
+  return 'M' + (a[0] + r) + ' ' + a[1] + ' L' + (b[0] - r) + ' ' + (b[1] + j() * .4) + ' Q' + b[0] + ' ' + b[1] + ' ' + b[0] + ' ' + (b[1] + r) +
+    ' L' + (c[0] + j() * .4) + ' ' + (c[1] - r) + ' Q' + c[0] + ' ' + c[1] + ' ' + (c[0] - r) + ' ' + c[1] +
+    ' L' + (d[0] + r) + ' ' + (d[1] + j() * .4) + ' Q' + d[0] + ' ' + d[1] + ' ' + d[0] + ' ' + (d[1] - r) +
+    ' L' + (a[0] + j() * .4) + ' ' + (a[1] + r) + ' Q' + a[0] + ' ' + a[1] + ' ' + (a[0] + r + 0.6) + ' ' + (a[1] - 0.2);
+}
+async function buildCal() {
+  const t = today(), now = new Date();
+  let all = [];
+  try { all = await db.all(); } catch (e) {}
+  const protein = {};
+  all.forEach((f) => { protein[f.day] = (protein[f.day] || 0) + (Number(f.protein) || 0); });
+  const goalOf = {};
+  for (const day of Object.keys(protein)) {
+    try { const g = await db.goalsFor(day); goalOf[day] = (g && g.protein) || DEFAULT_GOALS.protein; } catch (e) { goalOf[day] = DEFAULT_GOALS.protein; }
+  }
+  const first = Math.min(now.getFullYear(), ...Object.keys(protein).map((k) => +k.slice(0, 4)));
+  const W = calEl.clientWidth - 8, H = calEl.clientHeight - 16;
+  const L = 16, cw = (W - L) / 31, ch = H / 12;
+  const bw = cw - 2.2, bh = Math.min(ch - 3, bw * 1.6), r = Math.min(2.6, bw / 3);
   let html = '';
-  for (let k = CAL_MONTHS - 1; k >= 0; k--) {
-    const first = new Date(now.getFullYear(), now.getMonth() - k, 1);
-    const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    html += '<div class="month"><div class="mname">' + first.toLocaleDateString(undefined, { month: 'long' }) + '</div>';
-    for (let b = 0; b < first.getDay(); b++) html += '<span></span>';     // Sunday first
-    for (let d = 1; d <= n; d++) {
-      const key = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
-      html += '<button class="cday' + (key === t ? ' now' : '') + (key > t ? ' later' : '') +
-        '" data-day="' + key + '">' + d + (key === viewDay ? CIRCLE : '') + '</button>';
+  for (let yr = first; yr <= now.getFullYear(); yr++) {
+    const rnd = rng(yr);
+    let svg = '<svg class="ygrid" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+    for (let m = 0; m < 12; m++) {
+      const cy = m * ch + (ch - bh) / 2;
+      svg += '<text x="2" y="' + (m * ch + ch / 2) + '" class="mlet">' + MONTH_LETTERS[m] + '</text>';
+      const n = new Date(yr, m + 1, 0).getDate();
+      for (let d = 1; d <= n; d++) {
+        const key = dayKey(new Date(yr, m, d)), x = L + (d - 1) * cw + 1.1;
+        const cls = key === t ? 'today' : key > t ? 'later' : key === viewDay ? 'viewed' : '';
+        const frac = protein[key] ? Math.min(1, protein[key] / goalOf[key]) : 0;
+        svg += '<g class="dbox ' + cls + '" data-day="' + key + '">' +
+          '<rect class="hit" x="' + (x - 1) + '" y="' + (m * ch) + '" width="' + cw + '" height="' + ch + '"/>' +
+          (key === t ? '<rect class="tbg" x="' + x + '" y="' + cy + '" width="' + bw + '" height="' + bh + '" rx="' + r + '"/>' : '') +
+          (frac > 0 ? '<rect class="pfill" x="' + x + '" y="' + (cy + bh * (1 - frac)) + '" width="' + bw + '" height="' + (bh * frac) + '" rx="' + Math.min(r, bh * frac / 2) + '"/>' : '') +
+          '<path class="bline" d="' + boxPath(x, cy, bw, bh, r, rnd) + '"/></g>';
+      }
     }
-    html += '</div>';
+    html += '<div class="year">' + svg + '</svg></div>';
   }
   monthsEl.innerHTML = html;
 }
-function openCal() {
-  buildCal();
+async function openCal() {
   calEl.classList.add('open');
-  // viewed month on the right, the month before it on the left
-  const vm = keyToDate(viewDay), now = new Date();
-  const back = (now.getFullYear() - vm.getFullYear()) * 12 + now.getMonth() - vm.getMonth();
-  const m = monthsEl.children[Math.max(0, CAL_MONTHS - 1 - back)];
-  monthsEl.scrollLeft = m.offsetLeft + m.offsetWidth - monthsEl.clientWidth;
+  await buildCal();
+  const years = monthsEl.children, back = new Date().getFullYear() - keyToDate(viewDay).getFullYear();
+  const y = years[Math.max(0, years.length - 1 - back)];
+  if (y) monthsEl.scrollLeft = y.offsetLeft;
 }
 function closeCal() { calEl.classList.remove('open'); }
 dateEl.addEventListener('click', () => (calEl.classList.contains('open') ? closeCal() : openCal()));
 monthsEl.addEventListener('click', (e) => {
-  const b = e.target.closest('.cday');
+  const b = e.target.closest('.dbox');
   if (!b || b.classList.contains('later')) return;
   viewDay = b.dataset.day; viewingToday = viewDay === today();
   closeCal();
