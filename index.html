@@ -1015,10 +1015,11 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .radd .rtool { width: 52px; height: 52px; }
 .radd .rtool svg { width: 48px; height: 48px; }
 
-/* Units: no ring, written in pink; the check stands alone */
+/* Units: no ring, just underlined like the number; the check stands alone */
 .uloop, .ok .oc { display: none !important; }
-.unit-wrap, .unit-wrap > span { color: #E3869F !important; }
-.uchev path { stroke: #E3869F !important; stroke-opacity: .95 !important; }
+.unit-wrap { position: relative; }
+.unit-wrap { padding: 4px 4px !important; min-width: 0 !important; }
+.unit-wrap .uunder { left: 0; right: 0; width: 100%; bottom: 1px; }
 
 /* No photo (or a see-through one): white paper behind, not a solid colour */
 .food .fthumb, .thumb, .pick { background-color: #FFFBF6 !important; }
@@ -1635,7 +1636,7 @@ function labelBody(p) {
 
 const DRAW_LINE = '<svg class="uline" viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M1.0 5.7 L10.8 7.0 L20.6 6.6 L30.4 5.4 L40.2 5.0 L50.0 6.4 L59.8 7.1 L69.6 6.3 L79.4 5.3 L89.2 5.1 L99.0 6.0"/></svg>';
 const DRAW_LOOP = '<svg class="uloop" viewBox="0 0 100 36" preserveAspectRatio="none"><path d="M95.0 23.2 L96.8 21.2 L97.8 18.7 L97.6 16.9 L96.9 14.7 L94.8 12.1 L91.5 10.3 L87.4 8.8 L82.8 6.6 L77.5 5.2 L71.5 4.2 L64.7 3.3 L57.8 2.7 L50.5 2.8 L43.5 2.9 L36.6 3.4 L30.3 4.1 L23.9 5.0 L18.2 6.1 L13.0 8.1 L8.6 10.0 L5.7 11.7 L2.9 13.8 L1.5 16.4 L1.1 18.1 L1.6 20.8 L3.9 22.9 L6.3 25.1 L10.1 26.9 L14.5 28.9 L19.8 30.3 L25.4 31.7 L32.3 32.7 L39.0 33.4 L45.8 33.7 L53.4 34.2 L60.3 33.8 L67.4 33.3 L74.1 32.0 L80.2 31.1 L85.4 29.5 L90.0 27.4 L93.7 25.7 L96.5 23.0 L98.8 21.2 L99.5 18.8 L99.0 16.1 L97.9 13.8 L95.5 11.4"/></svg>';
-const DRAW_CHEV = '<svg class="uchev" viewBox="0 0 12 10"><path d="M1.5 2.8 L4 5.6 L6.2 7.6 L8.4 5.2 L10.6 2.2"/></svg>';
+const DRAW_CHEV = '<svg class="uline uunder" viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M1.0 6.2 L12 5.4 L24 6.6 L37 6.9 L50 5.8 L63 5.2 L76 6.4 L88 6.8 L99.0 5.6"/></svg>';   // the unit is underlined like the number
 const DRAW_OK = '<svg viewBox="0 0 48 48"><path class="oc" d="M17.7 44.3 L15.2 42.9 L12.1 40.7 L10.0 38.7 L7.8 35.7 L6.0 33.4 L5.4 30.3 L4.8 26.7 L4.9 23.6 L5.4 20.2 L6.6 17.2 L8.2 14.3 L11.0 11.3 L13.4 9.7 L16.5 8.0 L19.3 6.8 L23.2 6.6 L26.0 6.1 L29.3 6.7 L32.7 7.9 L36.0 10.0 L38.1 12.1 L40.4 14.8 L42.1 17.5 L43.2 20.9 L44.2 24.4 L43.8 28.0 L43.8 31.4 L42.6 34.2 L40.7 37.3 L38.7 40.1 L36.0 42.4 L33.0 44.3 L29.2 45.6 L26.0 46.7 L22.4 46.5 L19.1 46.3 L15.4 45.0 L12.6 43.4 L10.1 41.0 L7.5 38.5"/><path class="ock" d="M13.5 26.5 L16.6 29.6 L19.6 33.2 L21.5 35.6 L24.4 30.2 L28.6 22.6 L33.4 14.4 L38.2 7.2 L41.4 3.2"/></svg>';
 function wireServing() {
   const p = current, amt = document.getElementById('amt'), unit = document.getElementById('unit');
