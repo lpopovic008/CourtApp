@@ -927,18 +927,19 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 /* Plain Post-it: square corners, no tape, no curl, just a soft lift */
 .note {
   border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important;
-  transform: rotate(2.5deg) !important; transform-origin: top right !important;
-  /* soft contact shadow, plus a deeper one where the curled bottom lifts off (most at the right corner) */
-  filter: drop-shadow(0 1px 1px rgba(90, 66, 56, .14)) drop-shadow(3px 7px 4px rgba(90, 66, 56, .3)) drop-shadow(6px 11px 8px rgba(90, 66, 56, .2));
+  transform: rotate(1.5deg) !important; transform-origin: top right !important;
+  /* stuck along the top, the rest lifts a little: the shadow falls down and to the left, deepest at the bottom-left */
+  filter: drop-shadow(0 1px 0 rgba(90, 66, 56, .12)) drop-shadow(-3px 5px 3px rgba(60, 44, 30, .32)) drop-shadow(-6px 10px 8px rgba(60, 44, 30, .18));
 }
 .note:not(.open) .np { opacity: 0; }
 .note .np {
-  position: absolute; left: 0; top: 0; width: 112%; height: 108%;
-  padding: 0 11% 8% 0; box-sizing: border-box;
+  position: absolute; inset: 0; padding: 0;
   display: flex; flex-direction: column; justify-content: center; align-items: center;
-  /* flat where it's stuck; the bottom curls toward you, seen from the middle of the screen:
-     the left side tucks in, the right corner swings out */
-  background: none;
+  /* square note; the left edge kinks out a hair below the sticky strip as the paper lifts */
+  clip-path: polygon(1.2% 0, 100% 0, 99.6% 100%, 0 98.6%, 0.4% 24%);
+  background-color: #F6E27C;
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 30%, rgba(120, 96, 20, .06)), var(--paper-tex);
+  background-size: 100% 100%, 200px 200px;
   transition: opacity .15s ease;
 }
 .note::before, .note::after { content: none !important; display: none !important; }
@@ -958,7 +959,6 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .note.two .nedit { padding-top: 0 !important; }
 .food .note { right: 14px; }
 
-.note .pi { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible; }
 .note .np { isolation: isolate; }
 .note .np span { position: relative; }
 </style>
@@ -1883,7 +1883,7 @@ goalsEl.addEventListener('click', (e) => {
 });
 
 // Long-press a food: a sticky note unrolls from the right ("delete" on the home page; "edit" and "delete" on custom foods).
-const NOTE_PAPER = '<svg class="pi" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="pgBody" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#FFF4B0"/><stop offset=".55" stop-color="#FFF1A2"/><stop offset="1" stop-color="#F6DE78"/></linearGradient><linearGradient id="pgCurl" x1="0" y1="1" x2="0.7" y2="0.2"><stop offset="0" stop-color="#E9C64E"/><stop offset=".45" stop-color="#FBE58A"/><stop offset=".8" stop-color="#FFF6C4"/><stop offset="1" stop-color="#F3D768"/></linearGradient><filter id="pfCurl" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="1.5" dy="-1" stdDeviation="1.6" flood-color="#5A4238" flood-opacity=".28"/></filter></defs><path class="pb" d="M0 0 L44 .5 L88 0 L88.2 60 Q88.4 86 91 95 Q62 97 30 95.6 Q8 92 0 72 Z" fill="url(#pgBody)"/><path class="pc" d="M0 72 Q9 73 23 83.5 Q25 90 30 95.6 Q8 92 0 72 Z" fill="url(#pgCurl)" filter="url(#pfCurl)"/></svg>';
+const NOTE_PAPER = '';
 const NOTE_TWO = '<span class="nedit">edit</span><span class="ndel">delete</span>';
 async function editEntry(id) {
   let en = null;
