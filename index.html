@@ -600,7 +600,7 @@ html, body { overflow: hidden; }
 .dot-f { --c: #6FCCA8; --cd: #49AE88; border-radius: 52% 48% 56% 44% / 46% 52% 48% 54%; transform: rotate(-30deg); }
 
 /* Empty rings: colored-pencil shading */
-.rings .hatch path { fill: none; stroke-width: .9; stroke-linecap: round; opacity: .5; }
+.rings .hatch path { fill: none; stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; opacity: .38; }
 .hatch-protein path { stroke: #EFA3BA; }
 .hatch-carbs   path { stroke: #BBA4E6; }
 .hatch-fat     path { stroke: #8ED6BA; }
@@ -986,12 +986,23 @@ function mealStrokes(r, s0, s1, seed) {
     const g = document.createElementNS(NS, 'g');
     g.setAttribute('class', 'hatch hatch-' + key);
     g.setAttribute('clip-path', 'url(#clip-' + key + ')');
+    // a few loose pencil passes around the ring, each a little off-round with gaps
     let d = '';
-    const R = r + 10;
-    for (let k = -R * 1.5; k < R * 1.5; k += 2.6 + rnd() * 0.9) {
-      const a = 100 + k - R, b = 100 + k + R;
-      d += 'M' + (a + rnd() * 2).toFixed(1) + ' ' + (100 + R + rnd() * 2).toFixed(1) + 'L' + (b - rnd() * 2).toFixed(1) + ' ' + (100 - R - rnd() * 2).toFixed(1);
-    }
+    [-6.5, -2.5, 2, 6.2].forEach((off, k) => {
+      let a = rnd() * Math.PI * 2;
+      const end = a + Math.PI * 2 * (0.75 + rnd() * 0.3);
+      let first = true;
+      while (a < end) {
+        const seg = 0.6 + rnd() * 1.6, stop = Math.min(end, a + seg);
+        for (let t = a; t <= stop; t += 0.06) {
+          const rr = r + off + Math.sin(t * 3 + k) * 0.6 + (rnd() - 0.5) * 0.35;
+          d += (first ? 'M' : 'L') + (100 + rr * Math.cos(t)).toFixed(1) + ' ' + (100 + rr * Math.sin(t)).toFixed(1);
+          first = false;
+        }
+        first = true;
+        a = stop + 0.05 + rnd() * 0.25;      // small gap where the pencil lifted
+      }
+    });
     const path = document.createElementNS(NS, 'path');
     path.setAttribute('d', d);
     g.appendChild(path);
