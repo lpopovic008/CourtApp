@@ -991,6 +991,18 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .rtool:active, .cpop .ok:active { transform: scale(.88); }
 .bthumb svg.create, .bpick svg.create { width: 74%; height: 74%; overflow: visible; }
 .bpick svg.create { margin-bottom: 18%; }
+
+/* The torn bottom edge, shared by every list that scrolls toward the bottom buttons */
+:root { --tear: linear-gradient(#000, #000) top / 100% calc(100% - 11px) no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 12' preserveAspectRatio='none'%3E%3Cpolygon points='0,0 400,0 400,6 399,5.7 391,10.9 387,3.5 376,8.2 371,2.7 366,4.9 360,6.9 349,5.1 339,7.5 332,2.8 322,2.3 312,9.2 302,3.0 293,6.7 287,5.1 276,10.4 267,3.8 256,3.6 252,2.1 244,5.3 234,2.2 224,8.7 220,10.8 216,8.3 208,4.8 201,9.4 195,5.0 186,2.0 178,4.7 173,3.3 168,5.3 162,10.0 151,8.2 141,3.8 132,6.9 121,4.6 111,10.8 106,3.9 95,2.0 91,7.6 86,9.2 81,8.9 70,4.5 65,2.1 57,6.9 51,6.2 46,10.1 38,10.5 30,2.3 20,8.7 9,9.2 0,7.6 0,6' fill='black'/%3E%3C/svg%3E") bottom / 100% 12px no-repeat; }
+.torn { -webkit-mask: var(--tear); mask: var(--tear); }
+/* Recipes / custom foods: each box stays put; its list scrolls up and slides behind it */
+.rcol { position: relative; overflow: visible !important; }
+.rcol .rbox { position: absolute; top: 0; left: 0; right: 0; z-index: 3; }
+.rcol .rlist {
+  position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; margin: 0;
+  padding: 112px 4px 24px; overflow-y: auto !important; overscroll-behavior: contain; scrollbar-width: none;
+}
+.rcol .rlist::-webkit-scrollbar { display: none; }
 </style>
 </head>
 <body>
@@ -2197,8 +2209,13 @@ function resultRow(p, i) {
 function showResults() {
   slist.innerHTML = found.map(resultRow).join('');
   slist.classList.toggle('empty', !found.length);
-  requestAnimationFrame(() => fitNames(slist));
+  requestAnimationFrame(() => { fitNames(slist); markTorn(); });
 }
+// A list only gets the torn edge once it runs past the bottom of its space.
+function markTorn() {
+  document.querySelectorAll('.slist, .rlist').forEach((el) => el.classList.toggle('torn', el.scrollHeight > el.clientHeight + 2));
+}
+addEventListener('resize', () => markTorn());
 
 const OFF_FIELDS = 'code,product_name,brands,image_front_small_url,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,quantity,nutriments';
 async function offSearch(query) {
@@ -2273,7 +2290,7 @@ const recipesEl = document.getElementById('recipes');
 document.getElementById('newRecipe').innerHTML = ICON_CREATE;
 document.getElementById('newRecipe').addEventListener('click', () => { if (mode === 'recipes') openRecipe(); });
 document.getElementById('newCustom').innerHTML = breadIcon();
-function openRecipes() { recipesEl.classList.add('open'); setMode('recipes'); }
+function openRecipes() { recipesEl.classList.add('open'); setMode('recipes'); requestAnimationFrame(markTorn); }
 function closeRecipes() { closeRecipe(); closeCustom(); recipesEl.classList.remove('open'); setMode('picker'); fillBlocks(); }
 sbtn.addEventListener('click', () => { if (mode === 'picker') openRecipes(); });
 
@@ -2333,6 +2350,7 @@ async function showCustoms() {
   document.getElementById('recipeList').innerHTML = all.filter(isRecipe).map(row).join('');
   document.getElementById('customList').innerHTML = all.filter((p) => !isRecipe(p)).map(row).join('');
   customs = all;
+  requestAnimationFrame(markTorn);
 }
 let customs = [];
 function closeListNotes(except) {
