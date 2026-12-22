@@ -660,6 +660,28 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .cday.now { color: #D46F90; }
 .ring-mark { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; }
 .ring-mark path { fill: none; stroke: #E3869F; stroke-width: 2.4; stroke-linecap: round; }
+
+/* Calendar: month name on top; the paper slides in from off screen */
+.month { grid-template-rows: auto repeat(6, 1fr); }
+.mname {
+  grid-column: 1 / -1; justify-self: center;
+  font: 400 19px "Gloria Hallelujah", "Bradley Hand", cursive; color: #D46F90; line-height: 1.2; padding-bottom: 2px;
+}
+.cal { padding: 8px 2px 10px; transform: translateX(-115vw) rotate(-4deg); opacity: 1;
+  transition: transform .42s cubic-bezier(.2,.85,.25,1), visibility 0s linear .42s; }
+.cal.open { transform: rotate(0.5deg); opacity: 1; transition: transform .42s cubic-bezier(.2,.85,.25,1); }
+
+/* Added sections can be torn off with the sticky note */
+.tile.extra { cursor: pointer; padding-top: 30px !important; min-height: 64px; }
+.tile.has-note { z-index: 5; }
+.tile.gone { transition: opacity .25s ease, transform .25s ease; opacity: 0; transform: rotate(var(--tilt)) translateX(40px); }
+
+/* Your portion sits above the label, on the right */
+.portion {
+  position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  margin: 8px 0 10px;
+}
+.nl-serv > span { font-size: 15px; }
 </style>
 </head>
 <body>
@@ -1041,6 +1063,7 @@ function showProduct(product) {
     '<div class="row"><div class="thumb"' + (product.image ? ' style="background-image:url(&quot;' + esc(product.image) + '&quot;)"' : '') + '></div>' +
     '<div class="title"><div class="name">' + esc(product.name || product.barcode || '') + '</div>' +
     (product.brand ? '<div class="brand">' + esc(product.brand) + '</div>' : '') + '</div></div>' +
+    portionHTML(product) +
     labelHTML(product)
   );
   sheet.scrollTop = 0;
@@ -1053,11 +1076,14 @@ function showProduct(product) {
 // Colored sections on the page. The first four are the defaults; more can be
 // added from the ✓ drop-down. An entry's slot is its section's color.
 const PALETTE = ['pink', 'lavender', 'mint', 'peach', 'butter', 'sky', 'lilac', 'sage'];
-function getSections() {
-  try { const a = JSON.parse(localStorage.getItem('sections')); if (Array.isArray(a) && a.length) return a; } catch (e) {}
-  return [0, 1, 2, 3];
+function getExtras(day) {
+  try { const a = JSON.parse(localStorage.getItem('extra:' + day)); if (Array.isArray(a)) return a; } catch (e) {}
+  return [];
 }
-function setSections(a) { try { localStorage.setItem('sections', JSON.stringify(a)); } catch (e) {} }
+function setExtras(day, a) { try { localStorage.setItem('extra:' + day, JSON.stringify(a)); } catch (e) {} }
+// Sections on the page being shown (kept up to date by renderFoods).
+let pageSecs = [0, 1, 2, 3];
+const getSections = () => pageSecs.slice();
 const SECTION_NAMES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const TILTS = [0.45, -0.35, 0.3, -0.5, 0.4, -0.3, 0.5, -0.4];
 
@@ -1129,17 +1155,26 @@ function amountValues(p) {
 const roundAmt = (v, u) => (u === 'g' || u === 'ml' ? Math.round(v) : Math.round(v * 10) / 10);
 
 function labelHTML(p) {
-  const opts = unitsFor(p).map((u) => '<option value="' + u + '"' + (u === p.unit ? ' selected' : '') + '>' + esc(unitLabel(p, u)) + '</option>').join('');
   return '<div class="nl">' +
     '<div class="nl-head">Nutrition Facts</div>' +
-    '<div class="nl-serv"><b>Serving size</b>' +
+    '<div class="nl-serv"><b>Serving size</b> <span>' + esc(defaultServing(p).text) + '</span></div>' +
+    '<div id="nlBody">' + labelBody(defaultServing(p)) + '</div>' +
+    '</div>';
+}
+function portionHTML(p) {
+  const opts = unitsFor(p).map((u) => '<option value="' + u + '"' + (u === p.unit ? ' selected' : '') + '>' + esc(unitLabel(p, u)) + '</option>').join('');
+  return '<div class="portion">' +
       '<label class="amt-line"><input id="amt" type="text" inputmode="decimal" autocomplete="off" value="' + p.amount + '">' + DRAW_LINE + '</label>' +
       '<span class="unit-wrap"><span id="unitTxt">' + esc(p.unit) + '</span>' + DRAW_CHEV + DRAW_LOOP + '<select id="unit">' + opts + '</select></span>' +
-      '<span class="gap"></span>' +
       '<button class="ok" id="ok" aria-label="✓">' + DRAW_OK + '</button>' +
-    '</div>' +
-    '<div id="nlBody">' + labelBody(p) + '</div>' +
     '</div>';
+}
+// The label as printed on the package: one standard serving, or 100 g / ml.
+function defaultServing(p) {
+  const q = { ...p };
+  if (p.servingG || !p.perG) { q.amount = 1; q.unit = 'serving'; q.text = p.servingText || '1 serving'; }
+  else { q.amount = 100; q.unit = p.liquid ? 'ml' : 'g'; q.text = '100 ' + q.unit; }
+  return q;
 }
 
 function labelBody(p) {
@@ -1168,8 +1203,8 @@ const DRAW_CHEV = '<svg class="uchev" viewBox="0 0 12 10"><path d="M1.5 2.8 L4 5
 const DRAW_OK = '<svg viewBox="0 0 48 48"><path class="oc" d="M17.7 44.3 L15.2 42.9 L12.1 40.7 L10.0 38.7 L7.8 35.7 L6.0 33.4 L5.4 30.3 L4.8 26.7 L4.9 23.6 L5.4 20.2 L6.6 17.2 L8.2 14.3 L11.0 11.3 L13.4 9.7 L16.5 8.0 L19.3 6.8 L23.2 6.6 L26.0 6.1 L29.3 6.7 L32.7 7.9 L36.0 10.0 L38.1 12.1 L40.4 14.8 L42.1 17.5 L43.2 20.9 L44.2 24.4 L43.8 28.0 L43.8 31.4 L42.6 34.2 L40.7 37.3 L38.7 40.1 L36.0 42.4 L33.0 44.3 L29.2 45.6 L26.0 46.7 L22.4 46.5 L19.1 46.3 L15.4 45.0 L12.6 43.4 L10.1 41.0 L7.5 38.5"/><path class="ock" d="M13.5 26.5 L16.6 29.6 L19.6 33.2 L21.5 35.6 L24.4 30.2 L28.6 22.6 L33.4 14.4 L38.2 7.2 L41.4 3.2"/></svg>';
 function wireServing() {
   const p = current, amt = document.getElementById('amt'), unit = document.getElementById('unit');
-  const body = document.getElementById('nlBody'), txt = document.getElementById('unitTxt');
-  const refresh = () => { body.innerHTML = labelBody(p); };
+  const txt = document.getElementById('unitTxt');
+  const refresh = () => {};
   const fit = () => { amt.style.width = Math.max(1.4, amt.value.length * 0.66 + 0.5) + 'em'; };
   fit();
   amt.addEventListener('focus', () => amt.select());
@@ -1257,7 +1292,7 @@ function toggleChooser(ok) {
     let slot;
     if (b.dataset.add) {
       slot = PALETTE.findIndex((_, i) => !secs.includes(i));
-      setSections([...secs, slot]);
+      setExtras(viewDay, [...getExtras(viewDay), slot]);
     } else slot = +b.dataset.slot;
     current.slot = slot;
     save();
@@ -1310,7 +1345,7 @@ function buildCal() {
   for (let k = CAL_MONTHS - 1; k >= 0; k--) {
     const first = new Date(now.getFullYear(), now.getMonth() - k, 1);
     const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    html += '<div class="month">';
+    html += '<div class="month"><div class="mname">' + first.toLocaleDateString(undefined, { month: 'long' }) + '</div>';
     for (let b = 0; b < first.getDay(); b++) html += '<span></span>';     // Sunday first
     for (let d = 1; d <= n; d++) {
       const key = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
@@ -1354,7 +1389,7 @@ async function renderFoods(newId) {
   renderFoods.done = true;
   items.sort((a, b) => a.ts - b.ts);
   const n = (v) => (v == null ? '–' : Math.round(v));
-  const secs = getSections();
+  const secs = [0, 1, 2, 3, ...getExtras(viewDay).filter((x) => x > 3)];
   items.forEach((f) => { if (f.slot == null) f.slot = slotForTime(f.ts); if (!secs.includes(f.slot)) secs.push(f.slot); });
   const row = (f) =>
     '<div class="food' + (f.id === newId ? ' new' : '') + '" data-id="' + f.id + '">' +
@@ -1365,8 +1400,9 @@ async function renderFoods(newId) {
         '<span><i class="dot dot-f"></i>' + n(f.fat) + '</span></div></div>' +
       '<div class="fkcal">' + n(f.kcal) + '</div>' +
     '</div>';
+  pageSecs = secs;
   foodsEl.innerHTML = secs.map((id, i) =>
-    '<div class="tile sec-' + id + '" data-slot="' + id + '" style="--tilt:' + TILTS[i % TILTS.length] + 'deg">' +
+    '<div class="tile sec-' + id + (id > 3 ? ' extra' : '') + '" data-slot="' + id + '" style="--tilt:' + TILTS[i % TILTS.length] + 'deg">' +
     (SECTION_NAMES[id] ? '<div class="shead">' + SECTION_NAMES[id] + '</div>' : '') +
     items.filter((f) => f.slot === id).map(row).join('') + '</div>'
   ).join('');
@@ -1463,11 +1499,15 @@ foodsEl.addEventListener('click', async (e) => {
     e.stopPropagation();
     const row = note.parentElement;
     row.classList.add('gone');
-    await db.remove(Number(row.dataset.id));
+    if (row.classList.contains('tile')) {           // a whole added section
+      const slot = +row.dataset.slot;
+      setExtras(viewDay, getExtras(viewDay).filter((x) => x !== slot));
+      try { for (const f of await db.byDay(viewDay)) if (f.slot === slot) await db.remove(f.id); } catch (err) {}
+    } else await db.remove(Number(row.dataset.id));
     setTimeout(() => renderFoods(null), 250);
     return;
   }
-  const row = e.target.closest('.food');
+  const row = e.target.closest('.food') || e.target.closest('.tile.extra');
   if (!row) return;
   e.stopPropagation();
   const existing = row.querySelector('.note');
@@ -1477,8 +1517,8 @@ foodsEl.addEventListener('click', async (e) => {
   if (!existing) { n.className = 'note'; n.innerHTML = '<span>delete</span>'; row.appendChild(n); }
   row.classList.add('has-note');
   // hang the note just below the calories number
-  const kcal = row.querySelector('.fkcal');
-  n.style.top = (kcal.offsetTop + kcal.offsetHeight + 2) + 'px';
+  const kcal = row.classList.contains('tile') ? null : row.querySelector('.fkcal');
+  n.style.top = kcal ? (kcal.offsetTop + kcal.offsetHeight + 2) + 'px' : '10px';
   requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('open')));
   revealNote(n);
 });
@@ -1494,7 +1534,7 @@ function revealNote(n) {
   if (short > 0) appEl.style.paddingBottom = (16 + Math.ceil(short)) + 'px';
   appEl.scrollBy({ top: need, behavior: 'smooth' });
 }
-document.addEventListener('click', (e) => { if (!e.target.closest('.food')) closeNotes(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.food, .tile.extra')) closeNotes(); });
 
 // Show the new day's list if the app is reopened after midnight.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderFoods(); });
