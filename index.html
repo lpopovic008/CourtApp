@@ -849,7 +849,7 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 /* Custom food popup: a small peach paper over the page */
 .cpop-wrap {
   position: fixed; inset: 0; z-index: 11; display: flex; align-items: flex-start; justify-content: center;
-  padding-top: calc(env(safe-area-inset-top) + 96px);
+  padding-top: calc(env(safe-area-inset-top) + 18px + 130px + 18px);   /* just under the two boxes, above the keyboard */
   background: rgba(90, 66, 56, .12); opacity: 0; visibility: hidden;
   transition: opacity .2s ease, visibility 0s linear .2s;
 }
@@ -2146,10 +2146,11 @@ qEl.addEventListener('keydown', (k) => { if (k.key === 'Enter') { clearTimeout(s
 function pinPage() { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }
 qEl.addEventListener('focus', () => { pinPage(); setTimeout(pinPage, 50); setTimeout(pinPage, 300); });
 if (window.visualViewport) {
-  visualViewport.addEventListener('scroll', () => { if (mode === 'search') pinPage(); });
-  visualViewport.addEventListener('resize', () => { if (mode === 'search') pinPage(); });
+  visualViewport.addEventListener('scroll', () => { if (mode === 'search' || mode === 'recipes') pinPage(); });
+  visualViewport.addEventListener('resize', () => { if (mode === 'search' || mode === 'recipes') pinPage(); });
 }
-window.addEventListener('scroll', () => { if (mode === 'search' && window.scrollY) pinPage(); });
+window.addEventListener('scroll', () => { if ((mode === 'search' || mode === 'recipes') && window.scrollY) pinPage(); });
+[...document.querySelectorAll('#cpop input')].forEach((i) => i.addEventListener('focus', () => { pinPage(); setTimeout(pinPage, 50); setTimeout(pinPage, 300); }));
 function openSearch() {
   searchEl.classList.add('open');
   setMode('search');
