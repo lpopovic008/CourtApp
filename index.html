@@ -1019,6 +1019,10 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .uloop, .ok .oc { display: none !important; }
 .unit-wrap, .unit-wrap > span { color: #E3869F !important; }
 .uchev path { stroke: #E3869F !important; stroke-opacity: .95 !important; }
+
+/* No photo (or a see-through one): white paper behind, not a solid colour */
+.food .fthumb, .thumb, .pick { background-color: #FFFBF6 !important; }
+.food .fthumb:not([style]), .thumb:not([style]), .pick:not([style]) { background-image: var(--paper-tex) !important; background-size: 200px 200px !important; }
 </style>
 </head>
 <body>
