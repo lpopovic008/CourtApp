@@ -906,6 +906,21 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
   white-space: nowrap; pointer-events: none;
   font: 400 12px/1.1 "Gloria Hallelujah", "Bradley Hand", cursive; color: var(--ink);
 }
+
+/* Note with two choices */
+.note.two.open { height: 124px; }
+.note.two { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.note.two span { padding-top: 2px; }
+.note.two .nedit { padding-top: 10px; }
+/* Custom lists: a little gap between papers; notes can hang out of the row */
+.rlist { display: flex; flex-direction: column; gap: 8px; background: none !important; box-shadow: none !important; overflow: visible; }
+.rlist .srow { position: relative; overflow: visible;
+  background-color: #FFFBF6; background-image: var(--paper-tex); background-size: 200px 200px;
+  box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .35); border-radius: 3px; cursor: pointer; }
+.rlist .srow.has-note { z-index: 5; }
+.rlist .note { right: 6px; width: 104px; font-size: 30px; }
+.rcol { overflow-y: auto; scrollbar-width: none; padding-bottom: 140px; }
+.rlist .food.gone { opacity: 0; transform: translateX(30px); transition: opacity .25s ease, transform .25s ease; }
 </style>
 </head>
 <body>
@@ -1199,6 +1214,14 @@ const db = (() => {
       return new Promise((res, rej) => {
         const t = d.transaction('products', 'readwrite');
         t.objectStore('products').put(prod);
+        t.oncomplete = res; t.onerror = () => rej(t.error);
+      });
+    },
+    async removeProduct(key) {
+      const d = await open();
+      return new Promise((res, rej) => {
+        const t = d.transaction('products', 'readwrite');
+        t.objectStore('products').delete(key);
         t.oncomplete = res; t.onerror = () => rej(t.error);
       });
     },
@@ -1610,12 +1633,13 @@ async function save() {
       ...(p.custom ? { custom: true, ts: p.ts, protein: p.protein, carbs: p.carbs, fat: p.fat, kcal: p.kcal, weight: p.weight, weightUnit: p.weightUnit } : {}),
     });
   } catch (e) {}
+  if (p.editId != null) { try { await db.remove(p.editId); } catch (e) {} }
   const id = await db.add({
     slot, productKey: key, ...(p.custom ? { custom: true } : {}),
     barcode: p.barcode, name: p.name, brand: p.brand, image: p.image,
     amount: p.amount, unit: p.unit, basis: p.amount + ' ' + (p.unit === 'serving' && p.servingText ? '× ' + p.servingText : p.unit),
     kcal: r(v.kcal), protein: r(nutrients.proteins), carbs: r(nutrients.carbohydrates), fat: r(nutrients.fat),
-    nutrients, day: viewDay, ts: Date.now(),
+    nutrients, day: p.editDay || viewDay, ts: p.editTs || Date.now(),
   });
   closeScanner();
   closePicker();
@@ -1817,7 +1841,22 @@ goalsEl.addEventListener('click', (e) => {
   });
 });
 
-// Tap a food: a sticky note unrolls from the right with "delete".
+// Tap a food: a sticky note unrolls from the right with "edit" and "delete".
+const NOTE_TWO = '<span class="nedit">edit</span><span class="ndel">delete</span>';
+async function editEntry(id) {
+  let en = null;
+  try { en = (await db.byDay(viewDay)).find((f) => f.id === id); } catch (e) {}
+  if (!en) return;
+  setMode('item');
+  showSheet('<div class="dots"><i></i><i></i><i></i></div>');
+  const prod = await productForEntry(en);
+  if (mode !== 'item') return;
+  itemFrom = 'main';
+  current = { ...prod, slot: en.slot, editId: en.id, editTs: en.ts, editDay: en.day };
+  current.unit = en.unit && unitsFor(prod).includes(en.unit) ? en.unit : (prod.servingG || !prod.perG ? 'serving' : (prod.liquid ? 'ml' : 'g'));
+  current.amount = en.amount ?? (current.unit === 'serving' ? 1 : 100);
+  showProduct(current);
+}
 function closeNotes(except) {
   foodsEl.querySelectorAll('.note.open').forEach((n) => {
     if (n === except) return;
@@ -1831,6 +1870,8 @@ foodsEl.addEventListener('click', async (e) => {
   if (note) {
     e.stopPropagation();
     const row = note.parentElement;
+    if (e.target.closest('.nedit')) { closeNotes(); editEntry(Number(row.dataset.id)); return; }
+    if (!row.classList.contains('tile') && !e.target.closest('.ndel')) return;
     row.classList.add('gone');
     if (row.classList.contains('tile')) {           // a whole added section
       const slot = +row.dataset.slot;
@@ -1847,7 +1888,12 @@ foodsEl.addEventListener('click', async (e) => {
   if (existing && existing.classList.contains('open')) { closeNotes(); return; }
   closeNotes();
   const n = existing || document.createElement('div');
-  if (!existing) { n.className = 'note'; n.innerHTML = '<span>delete</span>'; row.appendChild(n); }
+  if (!existing) {
+    const tile = row.classList.contains('tile');
+    n.className = 'note' + (tile ? '' : ' two');
+    n.innerHTML = tile ? '<span>delete</span>' : NOTE_TWO;
+    row.appendChild(n);
+  }
   row.classList.add('has-note');
   // hang the note just below the calories number
   const kcal = row.classList.contains('tile') ? null : row.querySelector('.fkcal');
@@ -1857,7 +1903,7 @@ foodsEl.addEventListener('click', async (e) => {
 });
 
 // Scroll so the whole unrolled note sits above the + button.
-const NOTE_H = 84;
+const NOTE_H = 124;
 function revealNote(n) {
   const top = n.getBoundingClientRect().top;
   const limit = appEl.getBoundingClientRect().bottom - 16;
@@ -1962,6 +2008,16 @@ async function fillBlocks() {
   fitPickLabels();
 }
 
+async function productForEntry(en, key) {
+  let prod = null;
+  try { prod = await db.getProduct(key || en.productKey || productKey(en)); } catch (err) {}
+  if (!prod && en.barcode) prod = await lookup(en.barcode);
+  if (!prod) { // older save without product details: reuse what was logged
+    prod = { barcode: en.barcode, name: en.name, brand: en.brand, image: en.image, servingText: en.basis || '', servingG: null, liquid: false, perG: null,
+      perServing: { kcal: en.kcal, nutrients: en.nutrients || { proteins: en.protein, carbohydrates: en.carbs, fat: en.fat } } };
+  }
+  return prod;
+}
 picker.addEventListener('click', async (e) => {
   const el = e.target.closest('.pick');
   if (!el || mode !== 'picker') return;
@@ -1970,14 +2026,7 @@ picker.addEventListener('click', async (e) => {
   if (!it) return;
   setMode('item');
   showSheet('<div class="dots"><i></i><i></i><i></i></div>');
-  let prod = null;
-  try { prod = await db.getProduct(it.key); } catch (err) {}
-  if (!prod && it.entry.barcode) prod = await lookup(it.entry.barcode);
-  if (!prod) { // older save without product details: reuse what was logged
-    const en = it.entry;
-    prod = { barcode: en.barcode, name: en.name, brand: en.brand, image: en.image, servingText: en.basis || '', servingG: null, liquid: false, perG: null,
-      perServing: { kcal: en.kcal, nutrients: en.nutrients || { proteins: en.protein, carbohydrates: en.carbs, fat: en.fat } } };
-  }
+  const prod = await productForEntry(it.entry, it.key);
   if (mode !== 'item') return;
   itemFrom = 'picker';
   current = {
@@ -2133,13 +2182,18 @@ const cFit = () => { cAmt.style.width = Math.max(1.4, cAmt.value.length * 0.66 +
 cAmt.addEventListener('focus', () => cAmt.select());
 cAmt.addEventListener('input', cFit);
 cUnit.addEventListener('change', () => { document.getElementById('cUnitTxt').textContent = cUnit.value; });
-function openCustom() {
-  cIn.forEach((i) => { i.value = ''; });
-  cAmt.value = '0'; cUnit.value = 'g'; document.getElementById('cUnitTxt').textContent = 'g'; cFit();
+let cEditing = null;
+function openCustom(c) {
+  cEditing = c && c.key ? c : null;
+  const v = (x) => (x == null ? '' : String(Math.round(x * 100) / 100));
+  cIn[0].value = cEditing ? cEditing.name : '';
+  cIn[1].value = cEditing ? v(cEditing.protein) : ''; cIn[2].value = cEditing ? v(cEditing.carbs) : ''; cIn[3].value = cEditing ? v(cEditing.fat) : '';
+  cAmt.value = cEditing ? v(cEditing.weight || 0) : '0';
+  cUnit.value = (cEditing && cEditing.weightUnit) || 'g'; document.getElementById('cUnitTxt').textContent = cUnit.value; cFit();
   cpopWrap.classList.add('open');
 }
 function closeCustom() { document.activeElement && document.activeElement.blur(); cpopWrap.classList.remove('open'); }
-document.getElementById('newCustom').addEventListener('click', openCustom);
+document.getElementById('newCustom').addEventListener('click', () => openCustom());
 cpopWrap.addEventListener('click', (e) => { if (e.target === cpopWrap) closeCustom(); });
 const num = (el) => { const n = parseFloat(el.value.replace(',', '.')); return isNaN(n) || n < 0 ? 0 : n; };
 document.getElementById('cOk').addEventListener('click', async () => {
@@ -2148,8 +2202,9 @@ document.getElementById('cOk').addEventListener('click', async () => {
   const protein = num(cIn[1]), carbs = num(cIn[2]), fat = num(cIn[3]), w = num(cAmt);
   const ts = Date.now();
   try {
+    const keep = cEditing ? { key: cEditing.key, ts: cEditing.ts, lastAmount: cEditing.lastAmount, lastUnit: cEditing.lastUnit } : { key: 'custom:' + ts, ts };
     await db.putProduct(customProduct({
-      key: 'custom:' + ts, custom: true, name, ts, protein, carbs, fat,
+      ...keep, custom: true, name, protein, carbs, fat,
       kcal: protein * 4 + carbs * 4 + fat * 9,
       weight: w, weightUnit: cUnit.value,             // 0 = weight not tracked
     }));
@@ -2171,18 +2226,37 @@ async function showCustoms() {
   customs = all;
 }
 let customs = [];
-document.getElementById('customList').addEventListener('click', (e) => {
-  const row = e.target.closest('.srow');
-  if (!row || mode !== 'recipes') return;
-  const c = customs.find((x) => x.key === row.dataset.key);
-  if (!c) return;
-  const p = c.perServing ? c : customProduct(c);
-  itemFrom = 'recipes';
-  setMode('item');
-  current = { ...p, slot: null };
-  current.unit = p.lastUnit && unitsFor(p).includes(p.lastUnit) ? p.lastUnit : 'serving';
-  current.amount = p.lastAmount ?? 1;
-  showProduct(current);
+function closeListNotes(except) {
+  recipesEl.querySelectorAll('.note.open').forEach((n) => {
+    if (n === except) return;
+    n.classList.remove('open');
+    setTimeout(() => { if (!n.classList.contains('open')) { n.parentElement && n.parentElement.classList.remove('has-note'); n.remove(); } }, 400);
+  });
+}
+recipesEl.addEventListener('click', async (e) => {
+  if (mode !== 'recipes') return;
+  const row = e.target.closest('.rlist .srow');
+  if (!row) { closeListNotes(); return; }
+  const note = e.target.closest('.note');
+  if (note) {
+    const c = customs.find((x) => x.key === row.dataset.key);
+    if (e.target.closest('.nedit')) { closeListNotes(); if (c) openCustom(c); }
+    else if (e.target.closest('.ndel')) {
+      row.classList.add('gone');
+      try { await db.removeProduct(row.dataset.key); } catch (err) {}
+      setTimeout(showCustoms, 250);
+    }
+    return;
+  }
+  const existing = row.querySelector('.note');
+  if (existing && existing.classList.contains('open')) { closeListNotes(); return; }
+  closeListNotes();
+  const n = existing || document.createElement('div');
+  if (!existing) { n.className = 'note two'; n.innerHTML = NOTE_TWO; row.appendChild(n); }
+  row.classList.add('has-note');
+  const kcal = row.querySelector('.fkcal');
+  n.style.top = (kcal.offsetTop + kcal.offsetHeight + 2) + 'px';
+  requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('open')));
 });
 showCustoms();
 slist.addEventListener('click', (e) => {
@@ -2209,7 +2283,8 @@ let scanFrom = 'picker';
 bcbtn.addEventListener('click', () => { if (mode === 'main') { scanFrom = 'main'; openScanner(); } });
 setMode('main');
 xbtn.addEventListener('click', () => {
-  if (mode === 'item' && itemFrom === 'search') { hideSheet(); setMode('search'); }
+  if (mode === 'item' && itemFrom === 'main') { hideSheet(); setMode('main'); }
+  else if (mode === 'item' && itemFrom === 'search') { hideSheet(); setMode('search'); }
   else if (mode === 'item' && itemFrom === 'recipes') { hideSheet(); setMode('recipes'); }
   else if (mode === 'item') { hideSheet(); setMode('picker'); }
   else if (mode === 'search') closeSearch();
