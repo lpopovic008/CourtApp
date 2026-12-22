@@ -600,7 +600,7 @@ html, body { overflow: hidden; }
 .dot-f { --c: #6FCCA8; --cd: #49AE88; border-radius: 52% 48% 56% 44% / 46% 52% 48% 54%; transform: rotate(-30deg); }
 
 /* Empty rings: colored-pencil shading */
-.rings .hatch path { fill: none; stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; opacity: .38; }
+.rings .hatch path { fill: none; stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; opacity: .3; }
 .hatch-protein path { stroke: #EFA3BA; }
 .hatch-carbs   path { stroke: #BBA4E6; }
 .hatch-fat     path { stroke: #8ED6BA; }
@@ -826,6 +826,10 @@ svg.create .ln { stroke: #E9A27C !important; stroke-width: 2.6 !important; strok
 }
 .rlist:empty { display: none; }
 .rbox svg.create .card, .rbox svg.create .ln { stroke: #D9825A !important; }
+.rings .hatch path { stroke-width: .6; }
+.hatch-protein path { stroke: #C98FA2; }
+.hatch-carbs   path { stroke: #A493C9; }
+.hatch-fat     path { stroke: #7FBBA3; }
 </style>
 </head>
 <body>
@@ -988,19 +992,20 @@ function mealStrokes(r, s0, s1, seed) {
     g.setAttribute('clip-path', 'url(#clip-' + key + ')');
     // a few loose pencil passes around the ring, each a little off-round with gaps
     let d = '';
-    [-6.5, -2.5, 2, 6.2].forEach((off, k) => {
+    // just the inside and outside edge, light pencil, gone over once or twice
+    [-6.9, -6.3, 6.4, 6.9].forEach((off, k) => {
       let a = rnd() * Math.PI * 2;
-      const end = a + Math.PI * 2 * (0.75 + rnd() * 0.3);
+      const end = a + Math.PI * 2 * (k % 2 ? 0.55 + rnd() * 0.3 : 1.02);
       let first = true;
       while (a < end) {
-        const seg = 0.6 + rnd() * 1.6, stop = Math.min(end, a + seg);
-        for (let t = a; t <= stop; t += 0.06) {
-          const rr = r + off + Math.sin(t * 3 + k) * 0.6 + (rnd() - 0.5) * 0.35;
+        const seg = 1.8 + rnd() * 2.6, stop = Math.min(end, a + seg);
+        for (let t = a; t <= stop; t += 0.05) {
+          const rr = r + off + Math.sin(t * 2 + k) * 0.3 + (rnd() - 0.5) * 0.15;
           d += (first ? 'M' : 'L') + (100 + rr * Math.cos(t)).toFixed(1) + ' ' + (100 + rr * Math.sin(t)).toFixed(1);
           first = false;
         }
         first = true;
-        a = stop + 0.05 + rnd() * 0.25;      // small gap where the pencil lifted
+        a = stop - 0.04 + rnd() * 0.1;      // pencil lifts and restarts, slightly overlapping
       }
     });
     const path = document.createElementNS(NS, 'path');
