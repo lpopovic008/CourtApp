@@ -692,10 +692,12 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .serv-edit { font: inherit; color: inherit; text-align: right; width: 11em; max-width: 100%; border: 0; border-bottom: 2px dashed rgba(107, 85, 96, .4); background: transparent; outline: none; padding: 0; font-size: max(16px, 1em); }
 
 /* Food rows: name runs over the calories; calories sit on the macro line */
-.food .fmain { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 8px; }
-.food .fname { grid-column: 1 / -1; display: block; -webkit-line-clamp: unset; overflow: hidden; max-height: calc(1.35em * 2 + 8px); overflow-wrap: anywhere; }
-.food .fmac { grid-column: 1; }
-.food .fkcal { grid-column: 2; line-height: 1; margin-bottom: 2px; }
+.food .fmain { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; }
+.food .fname { grid-column: 1; grid-row: 1; display: block; -webkit-line-clamp: unset; overflow: hidden; max-height: calc(1.35em * 2 + 8px); overflow-wrap: anywhere; }
+.food .fmac { grid-column: 1; grid-row: 2; }
+.food .fkcal { grid-column: 2; grid-row: 1 / span 2; line-height: 1; }
+.food.wide .fname { grid-column: 1 / -1; }
+.food.wide .fkcal { grid-row: 2; align-self: end; margin-bottom: 2px; }
 </style>
 </head>
 <body>
@@ -1373,7 +1375,13 @@ function fitNames() {
     el.dataset.full = full;
     el.textContent = full;
     el.style.maxHeight = 'none';
-    const max = parseFloat(getComputedStyle(el).lineHeight) * 2 + 2;
+    const lh = parseFloat(getComputedStyle(el).lineHeight);
+    const row = el.closest('.food');
+    // calories stay in the middle unless the name can't fit in two lines beside them
+    row.classList.remove('wide');
+    if (el.offsetHeight <= lh * 2 + 2) { el.style.maxHeight = ''; return; }
+    row.classList.add('wide');
+    const max = lh * 2 + 2;
     const fits = () => el.offsetHeight <= max;
     if (!fits()) {
       let lo = 0, hi = full.length;
