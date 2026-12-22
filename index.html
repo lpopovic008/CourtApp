@@ -918,7 +918,7 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
   background-color: #FFFBF6; background-image: var(--paper-tex); background-size: 200px 200px;
   box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .35); border-radius: 3px; cursor: pointer; }
 .rlist .srow.has-note { z-index: 5; }
-.rlist .note { right: 6px; width: 104px; font-size: 30px; }
+.rlist .note { right: 14px; width: 104px; font-size: 30px; }
 .rcol { overflow-y: auto; scrollbar-width: none; padding-bottom: 140px; }
 .rlist .food.gone { opacity: 0; transform: translateX(30px); transition: opacity .25s ease, transform .25s ease; }
 
@@ -928,7 +928,7 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .note {
   border-radius: 0 !important;
   /* top third is stuck flat; below that the paper lifts and curls toward you */
-  transform: perspective(260px) rotate(2.5deg) rotateX(16deg) !important; transform-origin: top center !important;
+  transform: perspective(260px) rotate(2.5deg) rotateX(16deg) !important; transform-origin: -60px 0 !important;   /* vanishing point toward the middle of the screen, where you are looking from */
   background-image:
     linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 32%, rgba(214, 186, 70, .10) 34%, rgba(214, 186, 70, .16) 78%, rgba(255, 252, 222, .55) 96%, rgba(214, 186, 70, .25) 100%),
     var(--paper-tex) !important;
@@ -951,6 +951,7 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .note { display: flex !important; flex-direction: column; justify-content: center; align-items: center; }
 .note span { padding-top: 0 !important; }
 .note.two .nedit { padding-top: 0 !important; }
+.food .note { right: 14px; }
 </style>
 </head>
 <body>
