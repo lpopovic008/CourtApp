@@ -693,7 +693,7 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 
 /* Food rows: name runs over the calories; calories sit on the macro line */
 .food .fmain { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; }
-.food .fname { grid-column: 1; grid-row: 1; display: block; -webkit-line-clamp: unset; overflow: hidden; max-height: calc(1.35em * 2 + 8px); overflow-wrap: anywhere; }
+.food .fname { grid-column: 1; grid-row: 1; display: block; -webkit-line-clamp: unset; overflow: hidden; max-height: calc(1.35em + 6px); overflow-wrap: anywhere; }
 .food .fmac { grid-column: 1; grid-row: 2; }
 .food .fkcal { grid-column: 2; grid-row: 1 / span 2; line-height: 1; }
 .food.wide .fname { grid-column: 1 / -1; }
@@ -1368,7 +1368,7 @@ async function save() {
 // ---------- Today's saved foods ----------
 const foodsEl = document.getElementById('grid');
 const appEl = document.getElementById('app');
-// Names get two full lines (over the calories too); whatever letters don't fit are dropped, no "…".
+// Names get one line (running over the calories if needed); letters that don't fit are dropped, no "…".
 function fitNames() {
   foodsEl.querySelectorAll('.fname').forEach((el) => {
     const full = el.dataset.full || el.textContent;
@@ -1377,11 +1377,11 @@ function fitNames() {
     el.style.maxHeight = 'none';
     const lh = parseFloat(getComputedStyle(el).lineHeight);
     const row = el.closest('.food');
-    // calories stay in the middle unless the name can't fit in two lines beside them
+    // one line only: calories stay in the middle unless the name needs their room
     row.classList.remove('wide');
-    if (el.offsetHeight <= lh * 2 + 2) { el.style.maxHeight = ''; return; }
+    if (el.offsetHeight <= lh + 2) { el.style.maxHeight = ''; return; }
     row.classList.add('wide');
-    const max = lh * 2 + 2;
+    const max = lh + 2;
     const fits = () => el.offsetHeight <= max;
     if (!fits()) {
       let lo = 0, hi = full.length;
