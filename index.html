@@ -618,6 +618,15 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .sheet .ok .ock { stroke-width: 7.5; stroke-linecap: butt; }
 .swatch.add svg { width: 28px; height: 28px; }
 .swatch.add path { stroke-width: 5.5; stroke-linecap: butt; }
+
+/* Section headers + centered date */
+.date { text-align: center; margin-left: 0; }
+.tile { justify-content: flex-start; padding: 8px 12px 12px; gap: 10px; }
+.tile:has(.food) { padding: 8px 12px 12px; gap: 12px; }
+.shead {
+  font-family: "Gloria Hallelujah", "Bradley Hand", cursive; font-size: 18px; line-height: 1.2;
+  color: var(--ink); padding-left: 4px;
+}
 </style>
 </head>
 <body>
@@ -644,10 +653,10 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
     </section>
 
     <section class="grid" id="grid">
-      <div class="tile sec-0" data-slot="0"></div>
-      <div class="tile sec-1" data-slot="1"></div>
-      <div class="tile sec-2" data-slot="2"></div>
-      <div class="tile sec-3" data-slot="3"></div>
+      <div class="tile sec-0" data-slot="0"><div class="shead">Breakfast</div></div>
+      <div class="tile sec-1" data-slot="1"><div class="shead">Lunch</div></div>
+      <div class="tile sec-2" data-slot="2"><div class="shead">Dinner</div></div>
+      <div class="tile sec-3" data-slot="3"><div class="shead">Snack</div></div>
     </section>
    </div>
   </main>
@@ -1009,6 +1018,7 @@ function getSections() {
   return [0, 1, 2, 3];
 }
 function setSections(a) { try { localStorage.setItem('sections', JSON.stringify(a)); } catch (e) {} }
+const SECTION_NAMES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const TILTS = [0.45, -0.35, 0.3, -0.5, 0.4, -0.3, 0.5, -0.4];
 
 function slotForTime(ts) {
@@ -1276,6 +1286,7 @@ async function renderFoods(newId) {
     '</div>';
   foodsEl.innerHTML = secs.map((id, i) =>
     '<div class="tile sec-' + id + '" data-slot="' + id + '" style="--tilt:' + TILTS[i % TILTS.length] + 'deg">' +
+    (SECTION_NAMES[id] ? '<div class="shead">' + SECTION_NAMES[id] + '</div>' : '') +
     items.filter((f) => f.slot === id).map(row).join('') + '</div>'
   ).join('');
   if (newId != null) {
