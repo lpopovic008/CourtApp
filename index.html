@@ -771,6 +771,9 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .tile:not(.open):has(.food) { cursor: pointer; padding-bottom: 16px; }
 .tile.open { cursor: pointer; }
 .tile.open .food { cursor: pointer; }
+
+.tile > .note { z-index: 90; }
+.tile .food.has-note { z-index: 80 !important; }
 </style>
 </head>
 <body>
