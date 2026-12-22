@@ -688,8 +688,6 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .nl-serv.nl-serv-orig { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; padding: 6px 0; border-bottom: 9px solid var(--ink); }
 .nl-serv.nl-serv-orig b:last-child { text-align: right; }
 
-.nl-serv-orig b:last-child { cursor: text; min-width: 3em; }
-.serv-edit { font: inherit; color: inherit; text-align: right; width: 11em; max-width: 100%; border: 0; border-bottom: 2px dashed rgba(107, 85, 96, .4); background: transparent; outline: none; padding: 0; font-size: max(16px, 1em); }
 
 /* Food rows: name runs over the calories; calories sit on the macro line */
 .food .fmain { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; }
@@ -1077,10 +1075,6 @@ async function onCode(code) {
   const product = await lookup(code);
   if (!isOpen) return;
   if (!product) { showMiss(true); return; }
-  try {   // a serving size typed in before beats the database's
-    const rec = await db.getProduct(productKey(product));
-    if (rec && rec.servingTextOwn) { product.servingText = rec.servingText; product.servingTextOwn = true; }
-  } catch (e) {}
   current = product;
   showProduct(product);
 }
@@ -1249,25 +1243,6 @@ function wireServing() {
     amt.value = p.amount; txt.textContent = next; fit();
     refresh();
   });
-  // Tap the label's serving size to write what the package says (e.g. 1/2 cup (40g)).
-  const sv = document.querySelector('.nl-serv-orig b:last-child');
-  sv.onclick = () => {
-    if (sv.querySelector('input')) return;
-    const inp = document.createElement('input');
-    inp.className = 'serv-edit'; inp.value = sv.textContent; inp.autocomplete = 'off';
-    sv.textContent = ''; sv.appendChild(inp); inp.focus(); inp.select();
-    const done = async () => {
-      const t = inp.value.trim();
-      if (t) { p.servingText = t; p.servingTextOwn = true; }
-      sv.textContent = defaultServing(p).text;
-      try {
-        const rec = await db.getProduct(productKey(p));
-        if (rec) await db.putProduct({ ...rec, servingText: p.servingText, servingTextOwn: true });
-      } catch (e) {}
-    };
-    inp.addEventListener('blur', done, { once: true });
-    inp.addEventListener('keydown', (k) => { if (k.key === 'Enter') inp.blur(); });
-  };
   const ok = document.getElementById('ok');
   ok.onclick = (e) => { e.stopPropagation(); toggleChooser(ok); };
 }
@@ -1356,7 +1331,7 @@ async function save() {
   try {
     await db.putProduct({
       key, barcode: p.barcode, name: p.name, brand: p.brand, image: p.image,
-      servingText: p.servingText, servingTextOwn: !!p.servingTextOwn, servingG: p.servingG, liquid: p.liquid, perG: p.perG, perServing: p.perServing,
+      servingText: p.servingText, servingG: p.servingG, liquid: p.liquid, perG: p.perG, perServing: p.perServing,
       lastAmount: p.amount, lastUnit: p.unit,
     });
   } catch (e) {}
