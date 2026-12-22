@@ -185,7 +185,7 @@ html, body {
   transform: translate(-50%, -50%);
   border-radius: 26px;
   border: 4px solid var(--pink);
-  box-shadow: 0 0 0 100vmax rgba(251, 246, 238, 0.55), 5px 5px 0 var(--pink-d);
+  box-shadow: 0 0 0 100vmax rgba(251, 246, 238, 0.55);
 }
 .viewfinder::after {
   content: ""; position: absolute; left: 10%; right: 10%; top: 50%; height: 3px;
@@ -886,7 +886,7 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .cmacs input { width: 100%; }
 .rlist .fthumb { display: none; }
 .rlist .food { padding-left: 12px; padding-right: 10px; }
-.rlist .fmac { grid-template-columns: repeat(3, 34px); font-size: 14px; }
+.rlist .fmac { grid-template-columns: repeat(3, 56px); font-size: 15px; }
 .rlist .fkcal { font-size: 18px; }
 .rlist .fmac span { min-width: 0 !important; width: auto !important; }
 .rlist .fmac .dot { width: 9px; height: 9px; margin-right: 3px; }
@@ -923,6 +923,18 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .rlist .food.gone { opacity: 0; transform: translateX(30px); transition: opacity .25s ease, transform .25s ease; }
 
 .food, .tile.extra, .rlist .srow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Plain Post-it: square corners, no tape, no curl, just a soft lift */
+.note { border-radius: 0 !important; box-shadow: 1px 3px 6px rgba(90, 66, 56, .18) !important; }
+.note::before, .note::after { content: none !important; display: none !important; }
+/* Recipes on the top half, custom foods on the bottom half */
+.recipes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 18px; align-items: stretch; }
+.rcol { min-height: 0; max-height: none; padding-bottom: 0; overflow: hidden; }
+.rlist { flex: 1 1 auto; min-height: 0; overflow-y: auto !important; padding: 2px 4px 60px; margin: 0 -4px; }
+.rlist:empty { display: block; }
+.rbox { flex: 0 0 auto; height: 96px; }
+.rcol:first-child .rbox { transform: rotate(-0.4deg); }
+.rcol:last-child .rbox { transform: rotate(0.35deg); }
 </style>
 </head>
 <body>
@@ -1932,7 +1944,7 @@ function revealNote(n) {
   if (short > 0) appEl.style.paddingBottom = (16 + Math.ceil(short)) + 'px';
   appEl.scrollBy({ top: need, behavior: 'smooth' });
 }
-document.addEventListener('click', (e) => { if (!e.target.closest('.food, .tile.extra')) closeNotes(); });
+document.addEventListener('click', (e) => { if (justHeld(foodsEl)) return; if (!e.target.closest('.food, .tile.extra')) closeNotes(); });
 
 // Show the new day's list if the app is reopened after midnight.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderFoods(); });
@@ -2255,7 +2267,7 @@ function closeListNotes(except) {
 }
 onLongPress(recipesEl, '.rlist .srow', (row) => { if (mode === 'recipes') openNote(row, NOTE_TWO, 'two'); });
 recipesEl.addEventListener('click', async (e) => {
-  if (mode !== 'recipes') return;
+  if (mode !== 'recipes' || justHeld(recipesEl)) return;
   const row = e.target.closest('.rlist .srow');
   if (!row) { closeListNotes(); return; }
   const note = e.target.closest('.note');
