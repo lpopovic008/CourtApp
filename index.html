@@ -783,6 +783,13 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .srow .fmac { grid-row: 3; }
 .srow .fkcal { grid-row: 1 / span 3; }
 .srow.wide .fkcal { grid-row: 3; }
+
+/* Stack: only the top paper shows; the rest sit right under it with corners poking out */
+.tile .food { transition: none !important; }
+.tile:not(.open) .food + .food { margin-top: -80px !important; }
+.tile:not(.open) .food { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+.tile:not(.open) .food.deep { visibility: hidden; }
+.tile:not(.open) .food:not(.top) .fmain, .tile:not(.open) .food:not(.top) .fthumb { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -1454,6 +1461,27 @@ async function save() {
 // ---------- Today's saved foods ----------
 const foodsEl = document.getElementById('grid');
 const openSecs = new Set();   // sections spread out; the rest stay as a messy stack
+
+// Spread a stack out / pile it back up. Only transforms animate (FLIP), so it stays smooth.
+function toggleTile(tile, open) {
+  const tiles = [...foodsEl.children], rows = [...tile.querySelectorAll('.food')];
+  const before = new Map();
+  tiles.forEach((t) => before.set(t, [t.offsetTop, getComputedStyle(t).transform]));
+  rows.forEach((r) => before.set(r, [r.offsetTop, getComputedStyle(r).transform]));
+  tile.classList.toggle('open', open);
+  if (open) openSecs.add(+tile.dataset.slot); else openSecs.delete(+tile.dataset.slot);
+  const ease = 'cubic-bezier(.22,.9,.3,1)', dur = 420;
+  const run = (el) => {
+    const [top0, tf0] = before.get(el), tf1 = getComputedStyle(el).transform;
+    const dy = top0 - el.offsetTop;
+    if (!dy && tf0 === tf1) return;
+    const base = (tf) => (tf === 'none' ? '' : ' ' + tf);
+    el.animate([{ transform: 'translateY(' + dy + 'px)' + base(tf0) }, { transform: base(tf1).trim() || 'none' }], { duration: dur, easing: ease });
+  };
+  tiles.forEach(run); rows.forEach(run);
+  tile.style.zIndex = 6;
+  setTimeout(() => { tile.style.zIndex = ''; }, dur);
+}
 const appEl = document.getElementById('app');
 // Names get one line (running over the calories if needed); letters that don't fit are dropped, no "…".
 function fitNames(root) {
@@ -1556,8 +1584,8 @@ async function renderFoods(newId) {
   // a little random tilt per paper, the same every time for the same food
   const tilt = (id, k) => { const x = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453; return ((x - Math.floor(x)) * 2 - 1); };
   const row = (f, i) =>
-    '<div class="food' + (f.id === newId ? ' new' : '') + '" data-id="' + f.id + '" style="--tilt:' + (tilt(f.id, 1) * 0.5).toFixed(2) + 'deg;--rot:' +
-      (tilt(f.id, 2) * 3.2).toFixed(2) + 'deg;--dx:' + (tilt(f.id, 3) * 5).toFixed(1) + 'px;z-index:' + (50 - i) + '">' +
+    '<div class="food' + (f.id === newId ? ' new' : '') + (i >= 3 ? ' deep' : '') + (i === 0 ? ' top' : '') + '" data-id="' + f.id + '" style="--tilt:' + (tilt(f.id, 1) * 0.5).toFixed(2) + 'deg;--rot:' +
+      (tilt(f.id, 2) * (i ? 3.4 : 0.8)).toFixed(2) + 'deg;--dx:' + (i ? tilt(f.id, 3) * 6 : 0).toFixed(1) + 'px;--dy:' + (i ? 2 + Math.abs(tilt(f.id, 4)) * 4 : 0).toFixed(1) + 'px;z-index:' + (50 - i) + '">' +
       '<div class="fthumb"' + (f.image ? ' style="background-image:url(&quot;' + esc(f.image) + '&quot;)"' : '') + '></div>' +
       '<div class="fmain"><div class="fname">' + esc(f.name || f.barcode || '') + '</div>' +
         '<div class="fmac"><span><i class="dot dot-p"></i>' + n(f.protein) + '</span>' +
@@ -1681,7 +1709,7 @@ foodsEl.addEventListener('click', async (e) => {
   // a stacked section spreads out when tapped
   if (hasFood && !tile.classList.contains('open')) {
     e.stopPropagation(); closeNotes();
-    openSecs.add(slot); tile.classList.add('open');
+    toggleTile(tile, true);
     return;
   }
   let row = e.target.closest('.food');
@@ -1689,7 +1717,7 @@ foodsEl.addEventListener('click', async (e) => {
     // the colored paper itself: added sections keep their delete note in the top strip
     const top = e.clientY - tile.getBoundingClientRect().top;
     if (tile.classList.contains('extra') && (!hasFood || top < 34)) row = tile;
-    else if (hasFood) { e.stopPropagation(); closeNotes(); openSecs.delete(slot); tile.classList.remove('open'); return; }
+    else if (hasFood) { e.stopPropagation(); closeNotes(); toggleTile(tile, false); return; }
     else return;
   }
   e.stopPropagation();
