@@ -926,20 +926,26 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 
 /* Plain Post-it: square corners, no tape, no curl, just a soft lift */
 .note {
-  border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important;
   transform: rotate(2.5deg) !important; transform-origin: top right !important;
-  /* shadow follows the paper's shape; it's darkest under the lifted bottom */
-  filter: drop-shadow(0 1px 1px rgba(90, 66, 56, .14)) drop-shadow(0 7px 5px rgba(90, 66, 56, .22));
+  /* soft contact shadow, plus a deeper one where the curled bottom lifts off (most at the right corner) */
+  filter: drop-shadow(0 1px 1px rgba(90, 66, 56, .14)) drop-shadow(3px 7px 4px rgba(90, 66, 56, .3)) drop-shadow(6px 11px 8px rgba(90, 66, 56, .2));
 }
+.note:not(.open) .np { opacity: 0; }
 .note .np {
-  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
-  /* the top half is stuck down; the bottom half curls up toward you, so its sides draw in */
-  clip-path: polygon(0 0, 100% 0, 100.00% 50.00%, 99.94% 54.17%, 99.78% 58.33%, 99.50% 62.50%, 99.11% 66.67%, 98.61% 70.83%, 98.00% 75.00%, 97.28% 79.17%, 96.44% 83.33%, 95.50% 87.50%, 94.44% 91.67%, 93.28% 95.83%, 92.00% 100.00%, 8.00% 100.00%, 6.72% 95.83%, 5.56% 91.67%, 4.50% 87.50%, 3.56% 83.33%, 2.72% 79.17%, 2.00% 75.00%, 1.39% 70.83%, 0.89% 66.67%, 0.50% 62.50%, 0.22% 58.33%, 0.06% 54.17%, 0.00% 50.00%);
+  position: absolute; left: 0; top: 0; width: 112%; height: 108%;
+  padding: 0 11% 8% 0; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  /* flat where it's stuck; the bottom curls toward you, seen from the middle of the screen:
+     the left side tucks in, the right corner swings out */
+  clip-path: polygon(0% 0%, 44% 0.6%, 88% 0%, 88.2% 20%, 87.8% 45%, 87.6% 70%, 88% 79%, 89.2% 85%, 91.5% 89.5%, 95% 93%, 100% 95.6%, 82% 97.6%, 62% 99.2%, 42% 100%, 30% 100%, 22% 99.3%, 15% 97.6%, 9% 94.6%, 4.6% 90.2%, 1.6% 84.4%, 0% 77%, 0% 40%);
   background-color: #FFF2A8;
   background-image:
-    linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 46%, rgba(214, 186, 70, .12) 52%, rgba(214, 186, 70, .2) 80%, rgba(255, 252, 222, .6) 95%, rgba(214, 186, 70, .3) 100%),
+    radial-gradient(40% 22% at 96% 96%, rgba(255, 253, 228, .75), rgba(255, 253, 228, 0) 70%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 60%, rgba(214, 186, 70, .14) 70%, rgba(214, 186, 70, .24) 86%, rgba(255, 252, 222, .55) 97%, rgba(214, 186, 70, .3) 100%),
     var(--paper-tex);
-  background-size: 100% 100%, 200px 200px;
+  background-size: 100% 100%, 100% 100%, 200px 200px;
+  transition: opacity .15s ease;
 }
 .note::before, .note::after { content: none !important; display: none !important; }
 /* Recipes on the top half, custom foods on the bottom half */
