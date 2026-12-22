@@ -698,6 +698,13 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .food .fkcal { grid-column: 2; grid-row: 1 / span 2; line-height: 1; }
 .food.wide .fname { grid-column: 1 / -1; }
 .food.wide .fkcal { grid-row: 2; align-self: end; margin-bottom: 2px; }
+
+/* Section header: name left, macro totals right */
+.shead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-right: 4px; }
+.smac { display: flex; gap: 12px; font-size: 16px; color: #8E7A83; }
+.smac span { display: inline-flex; align-items: center; white-space: nowrap; }
+.smac .dot { width: 9px; height: 9px; margin-right: 5px; }
+.tile.extra:has(.shead) { padding-top: 8px !important; }
 </style>
 </head>
 <body>
@@ -1459,6 +1466,13 @@ async function renderFoods(newId) {
   const n = (v) => (v == null ? '–' : Math.round(v));
   const secs = [0, 1, 2, 3, ...getExtras(viewDay).filter((x) => x > 3)];
   items.forEach((f) => { if (f.slot == null) f.slot = slotForTime(f.ts); if (!secs.includes(f.slot)) secs.push(f.slot); });
+  // Header: name on the left, the section's macro totals on the right.
+  const secHead = (id, list) => {
+    const sum = (k) => Math.round(list.reduce((t, f) => t + (Number(f[k]) || 0), 0));
+    const mac = list.length ? '<span class="smac"><span><i class="dot dot-p"></i>' + sum('protein') + '</span>' +
+      '<span><i class="dot dot-c"></i>' + sum('carbs') + '</span><span><i class="dot dot-f"></i>' + sum('fat') + '</span></span>' : '';
+    return (SECTION_NAMES[id] || mac) ? '<div class="shead"><span class="sname">' + (SECTION_NAMES[id] || '') + '</span>' + mac + '</div>' : '';
+  };
   const row = (f) =>
     '<div class="food' + (f.id === newId ? ' new' : '') + '" data-id="' + f.id + '">' +
       '<div class="fthumb"' + (f.image ? ' style="background-image:url(&quot;' + esc(f.image) + '&quot;)"' : '') + '></div>' +
@@ -1472,7 +1486,7 @@ async function renderFoods(newId) {
   requestAnimationFrame(fitNames);
   foodsEl.innerHTML = secs.map((id, i) =>
     '<div class="tile sec-' + id + (id > 3 ? ' extra' : '') + '" data-slot="' + id + '" style="--tilt:' + TILTS[i % TILTS.length] + 'deg">' +
-    (SECTION_NAMES[id] ? '<div class="shead">' + SECTION_NAMES[id] + '</div>' : '') +
+    secHead(id, items.filter((f) => f.slot === id)) +
     items.filter((f) => f.slot === id).map(row).join('') + '</div>'
   ).join('');
   if (newId != null) {
