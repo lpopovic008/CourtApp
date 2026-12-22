@@ -938,14 +938,7 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
   display: flex; flex-direction: column; justify-content: center; align-items: center;
   /* flat where it's stuck; the bottom curls toward you, seen from the middle of the screen:
      the left side tucks in, the right corner swings out */
-  clip-path: polygon(0% 0%, 44% 0.6%, 88% 0%, 88.2% 20%, 87.8% 45%, 87.6% 70%, 88% 79%, 89.2% 85%, 91.5% 89.5%, 95% 93%, 100% 95.6%, 80% 97.8%, 58% 99.3%, 36% 100%, 13% 100%, 10.5% 97.4%, 7.2% 94.2%, 4% 90.2%, 1.6% 85%, 0.3% 79%, 0% 72%, 0% 40%);
-  background-color: #FFF2A8;
-  background-image:
-    radial-gradient(40% 22% at 96% 96%, rgba(255, 253, 228, .75), rgba(255, 253, 228, 0) 70%),
-    radial-gradient(22% 18% at 11% 98%, rgba(255, 253, 228, .7), rgba(255, 253, 228, 0) 70%),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 60%, rgba(214, 186, 70, .14) 70%, rgba(214, 186, 70, .24) 86%, rgba(255, 252, 222, .55) 97%, rgba(214, 186, 70, .3) 100%),
-    var(--paper-tex);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 200px 200px;
+  background: none;
   transition: opacity .15s ease;
 }
 .note::before, .note::after { content: none !important; display: none !important; }
@@ -964,6 +957,10 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .note span { padding-top: 0 !important; }
 .note.two .nedit { padding-top: 0 !important; }
 .food .note { right: 14px; }
+
+.note .pi { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible; }
+.note .np { isolation: isolate; }
+.note .np span { position: relative; }
 </style>
 </head>
 <body>
@@ -1886,6 +1883,7 @@ goalsEl.addEventListener('click', (e) => {
 });
 
 // Long-press a food: a sticky note unrolls from the right ("delete" on the home page; "edit" and "delete" on custom foods).
+const NOTE_PAPER = '<svg class="pi" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="pgBody" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#FFF4B0"/><stop offset=".55" stop-color="#FFF1A2"/><stop offset="1" stop-color="#F6DE78"/></linearGradient><linearGradient id="pgCurl" x1="0" y1="1" x2="0.7" y2="0.2"><stop offset="0" stop-color="#E9C64E"/><stop offset=".45" stop-color="#FBE58A"/><stop offset=".8" stop-color="#FFF6C4"/><stop offset="1" stop-color="#F3D768"/></linearGradient><filter id="pfCurl" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="1.5" dy="-1" stdDeviation="1.6" flood-color="#5A4238" flood-opacity=".28"/></filter></defs><path class="pb" d="M0 0 L44 .5 L88 0 L88.2 60 Q88.4 86 91 95 Q62 97 30 95.6 Q8 92 0 72 Z" fill="url(#pgBody)"/><path class="pc" d="M0 72 Q9 73 23 83.5 Q25 90 30 95.6 Q8 92 0 72 Z" fill="url(#pgCurl)" filter="url(#pfCurl)"/></svg>';
 const NOTE_TWO = '<span class="nedit">edit</span><span class="ndel">delete</span>';
 async function editEntry(id) {
   let en = null;
@@ -1930,7 +1928,7 @@ function openNote(row, html, cls) {
   if (existing && existing.classList.contains('open')) return;
   closeNotes(); closeListNotes();
   const n = existing || document.createElement('div');
-  if (!existing) { n.className = 'note' + (cls ? ' ' + cls : ''); n.innerHTML = '<div class="np">' + html + '</div>'; row.appendChild(n); }
+  if (!existing) { n.className = 'note' + (cls ? ' ' + cls : ''); n.innerHTML = '<div class="np">' + NOTE_PAPER + html + '</div>'; row.appendChild(n); }
   row.classList.add('has-note');
   // hang the note just below the calories number
   n.style.top = '6px';            // sits on the right side of the item; only longer notes hang off
