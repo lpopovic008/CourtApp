@@ -781,6 +781,12 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .sbtn svg path.pass2, .sbar .mag path.pass2 { stroke-width: 3.6 !important; stroke-opacity: .4; }
 .sbar .mag path { stroke-width: 4.2 !important; }
 .sbar .mag path.hdl { stroke-width: 6.5 !important; }
+
+/* Search rows: brand under the name */
+.srow .fbrand { grid-column: 1; grid-row: 2; font-size: 14px; line-height: 1.2; color: #A28E97; white-space: nowrap; overflow: hidden; }
+.srow .fmac { grid-row: 3; }
+.srow .fkcal { grid-row: 1 / span 3; }
+.srow.wide .fkcal { grid-row: 3; }
 </style>
 </head>
 <body>
@@ -1852,6 +1858,7 @@ function resultRow(p, i) {
   return '<div class="food srow" data-i="' + i + '">' +
     '<div class="fthumb"' + (p.image ? ' style="background-image:url(&quot;' + esc(p.image) + '&quot;)"' : '') + '></div>' +
     '<div class="fmain"><div class="fname">' + esc(p.name || p.barcode || '') + '</div>' +
+      (p.brand ? '<div class="fbrand">' + esc(p.brand) + '</div>' : '') +
       '<div class="fmac"><span><i class="dot dot-p"></i>' + n(v.protein) + '</span>' +
       '<span><i class="dot dot-c"></i>' + n(v.carbs) + '</span>' +
       '<span><i class="dot dot-f"></i>' + n(v.fat) + '</span></div>' +
