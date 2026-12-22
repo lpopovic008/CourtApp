@@ -921,6 +921,8 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .rlist .note { right: 6px; width: 104px; font-size: 30px; }
 .rcol { overflow-y: auto; scrollbar-width: none; padding-bottom: 140px; }
 .rlist .food.gone { opacity: 0; transform: translateX(30px); transition: opacity .25s ease, transform .25s ease; }
+
+.food, .tile.extra, .rlist .srow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 </style>
 </head>
 <body>
@@ -1842,7 +1844,7 @@ goalsEl.addEventListener('click', (e) => {
   });
 });
 
-// Tap a food: a sticky note unrolls from the right with "edit" and "delete".
+// Long-press a food: a sticky note unrolls from the right ("delete" on the home page; "edit" and "delete" on custom foods).
 const NOTE_TWO = '<span class="nedit">edit</span><span class="ndel">delete</span>';
 async function editEntry(id) {
   let en = null;
@@ -1866,13 +1868,42 @@ function closeNotes(except) {
     setTimeout(() => { if (!n.classList.contains('open')) { n.remove(); row.classList.remove('has-note'); } }, 400);
   });
 }
+// Hold a finger down for a moment to bring up a sticky note; a plain tap does the usual thing.
+function onLongPress(root, sel, fn) {
+  let timer = 0, sx = 0, sy = 0, target = null;
+  const cancel = () => { clearTimeout(timer); timer = 0; };
+  root.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest(sel);
+    if (!el || e.target.closest('.note')) return;
+    sx = e.clientX; sy = e.clientY; target = el;
+    timer = setTimeout(() => { timer = 0; root._held = Date.now(); fn(target); if (navigator.vibrate) navigator.vibrate(12); }, 480);
+  });
+  root.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => root.addEventListener(t, cancel));
+  root.addEventListener('contextmenu', (e) => { if (e.target.closest(sel)) e.preventDefault(); });
+}
+const justHeld = (root) => root._held && Date.now() - root._held < 700;
+
+function openNote(row, html, cls) {
+  const existing = row.querySelector('.note');
+  if (existing && existing.classList.contains('open')) return;
+  closeNotes(); closeListNotes();
+  const n = existing || document.createElement('div');
+  if (!existing) { n.className = 'note' + (cls ? ' ' + cls : ''); n.innerHTML = html; row.appendChild(n); }
+  row.classList.add('has-note');
+  // hang the note just below the calories number
+  const kcal = row.classList.contains('tile') ? null : row.querySelector('.fkcal');
+  n.style.top = kcal ? (kcal.offsetTop + kcal.offsetHeight + 2) + 'px' : '10px';
+  requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('open')));
+  return n;
+}
+onLongPress(foodsEl, '.food, .tile.extra', (row) => { const n = openNote(row, '<span>delete</span>'); if (n) revealNote(n); });
+
 foodsEl.addEventListener('click', async (e) => {
   const note = e.target.closest('.note');
   if (note) {
     e.stopPropagation();
     const row = note.parentElement;
-    if (e.target.closest('.nedit')) { closeNotes(); editEntry(Number(row.dataset.id)); return; }
-    if (!row.classList.contains('tile') && !e.target.closest('.ndel')) return;
     row.classList.add('gone');
     if (row.classList.contains('tile')) {           // a whole added section
       const slot = +row.dataset.slot;
@@ -1882,25 +1913,12 @@ foodsEl.addEventListener('click', async (e) => {
     setTimeout(() => renderFoods(null), 250);
     return;
   }
+  if (justHeld(foodsEl)) return;
   const row = e.target.closest('.food') || e.target.closest('.tile.extra');
   if (!row) return;
   e.stopPropagation();
-  const existing = row.querySelector('.note');
-  if (existing && existing.classList.contains('open')) { closeNotes(); return; }
-  closeNotes();
-  const n = existing || document.createElement('div');
-  if (!existing) {
-    const tile = row.classList.contains('tile');
-    n.className = 'note' + (tile ? '' : ' two');
-    n.innerHTML = tile ? '<span>delete</span>' : NOTE_TWO;
-    row.appendChild(n);
-  }
-  row.classList.add('has-note');
-  // hang the note just below the calories number
-  const kcal = row.classList.contains('tile') ? null : row.querySelector('.fkcal');
-  n.style.top = kcal ? (kcal.offsetTop + kcal.offsetHeight + 2) + 'px' : '10px';
-  requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('open')));
-  revealNote(n);
+  if (foodsEl.querySelector('.note.open')) { closeNotes(); return; }
+  if (row.classList.contains('food') && mode === 'main') editEntry(Number(row.dataset.id));
 });
 
 // Scroll so the whole unrolled note sits above the + button.
@@ -2235,13 +2253,14 @@ function closeListNotes(except) {
     setTimeout(() => { if (!n.classList.contains('open')) { n.parentElement && n.parentElement.classList.remove('has-note'); n.remove(); } }, 400);
   });
 }
+onLongPress(recipesEl, '.rlist .srow', (row) => { if (mode === 'recipes') openNote(row, NOTE_TWO, 'two'); });
 recipesEl.addEventListener('click', async (e) => {
   if (mode !== 'recipes') return;
   const row = e.target.closest('.rlist .srow');
   if (!row) { closeListNotes(); return; }
   const note = e.target.closest('.note');
+  const c = customs.find((x) => x.key === row.dataset.key);
   if (note) {
-    const c = customs.find((x) => x.key === row.dataset.key);
     if (e.target.closest('.nedit')) { closeListNotes(); if (c) openCustom(c); }
     else if (e.target.closest('.ndel')) {
       row.classList.add('gone');
@@ -2250,15 +2269,16 @@ recipesEl.addEventListener('click', async (e) => {
     }
     return;
   }
-  const existing = row.querySelector('.note');
-  if (existing && existing.classList.contains('open')) { closeListNotes(); return; }
-  closeListNotes();
-  const n = existing || document.createElement('div');
-  if (!existing) { n.className = 'note two'; n.innerHTML = NOTE_TWO; row.appendChild(n); }
-  row.classList.add('has-note');
-  const kcal = row.querySelector('.fkcal');
-  n.style.top = (kcal.offsetTop + kcal.offsetHeight + 2) + 'px';
-  requestAnimationFrame(() => requestAnimationFrame(() => n.classList.add('open')));
+  if (justHeld(recipesEl)) return;
+  if (recipesEl.querySelector('.note.open')) { closeListNotes(); return; }
+  if (!c) return;
+  const p = c.perServing ? c : customProduct(c);       // tap: its label, to log it
+  itemFrom = 'recipes';
+  setMode('item');
+  current = { ...p, slot: null };
+  current.unit = p.lastUnit && unitsFor(p).includes(p.lastUnit) ? p.lastUnit : 'serving';
+  current.amount = p.lastAmount ?? 1;
+  showProduct(current);
 });
 showCustoms();
 slist.addEventListener('click', (e) => {
