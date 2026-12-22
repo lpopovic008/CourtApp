@@ -938,13 +938,14 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
   display: flex; flex-direction: column; justify-content: center; align-items: center;
   /* flat where it's stuck; the bottom curls toward you, seen from the middle of the screen:
      the left side tucks in, the right corner swings out */
-  clip-path: polygon(0% 0%, 44% 0.6%, 88% 0%, 88.2% 20%, 87.8% 45%, 87.6% 70%, 88% 79%, 89.2% 85%, 91.5% 89.5%, 95% 93%, 100% 95.6%, 82% 97.6%, 62% 99.2%, 42% 100%, 30% 100%, 22% 99.3%, 15% 97.6%, 9% 94.6%, 4.6% 90.2%, 1.6% 84.4%, 0% 77%, 0% 40%);
+  clip-path: polygon(0% 0%, 44% 0.6%, 88% 0%, 88.2% 20%, 87.8% 45%, 87.6% 70%, 88% 79%, 89.2% 85%, 91.5% 89.5%, 95% 93%, 100% 95.6%, 80% 97.8%, 58% 99.3%, 36% 100%, 13% 100%, 10.5% 97.4%, 7.2% 94.2%, 4% 90.2%, 1.6% 85%, 0.3% 79%, 0% 72%, 0% 40%);
   background-color: #FFF2A8;
   background-image:
     radial-gradient(40% 22% at 96% 96%, rgba(255, 253, 228, .75), rgba(255, 253, 228, 0) 70%),
+    radial-gradient(22% 18% at 11% 98%, rgba(255, 253, 228, .7), rgba(255, 253, 228, 0) 70%),
     linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 60%, rgba(214, 186, 70, .14) 70%, rgba(214, 186, 70, .24) 86%, rgba(255, 252, 222, .55) 97%, rgba(214, 186, 70, .3) 100%),
     var(--paper-tex);
-  background-size: 100% 100%, 100% 100%, 200px 200px;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 200px 200px;
   transition: opacity .15s ease;
 }
 .note::before, .note::after { content: none !important; display: none !important; }
