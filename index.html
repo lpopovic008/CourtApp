@@ -925,7 +925,16 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .food, .tile.extra, .rlist .srow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 /* Plain Post-it: square corners, no tape, no curl, just a soft lift */
-.note { border-radius: 0 !important; box-shadow: 1px 3px 6px rgba(90, 66, 56, .18) !important; }
+.note {
+  border-radius: 0 !important;
+  /* top third is stuck flat; below that the paper lifts and curls toward you */
+  transform: perspective(260px) rotate(2.5deg) rotateX(16deg) !important; transform-origin: top center !important;
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 32%, rgba(214, 186, 70, .10) 34%, rgba(214, 186, 70, .16) 78%, rgba(255, 252, 222, .55) 96%, rgba(214, 186, 70, .25) 100%),
+    var(--paper-tex) !important;
+  background-size: 100% 100%, 200px 200px !important;
+  box-shadow: 0 1px 1px rgba(90, 66, 56, .10), 0 14px 10px -8px rgba(90, 66, 56, .32), 6px 12px 10px -9px rgba(90, 66, 56, .22), -6px 12px 10px -9px rgba(90, 66, 56, .22) !important;
+}
 .note::before, .note::after { content: none !important; display: none !important; }
 /* Recipes on the top half, custom foods on the bottom half */
 .recipes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 18px; align-items: stretch; }
