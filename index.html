@@ -926,15 +926,20 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 
 /* Plain Post-it: square corners, no tape, no curl, just a soft lift */
 .note {
-  border-radius: 0 0 0 24px / 0 0 0 22px !important;   /* bottom-left corner curls up */
-  /* top third is stuck flat; below that the paper lifts and curls toward you */
-  transform: perspective(260px) rotate(2.5deg) rotateX(16deg) !important; transform-origin: 0 0 !important;   /* vanishing point toward the middle of the screen, where you are looking from */
+  border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  transform: rotate(2.5deg) !important; transform-origin: top right !important;
+  /* shadow follows the paper's shape; it's darkest under the lifted bottom */
+  filter: drop-shadow(0 1px 1px rgba(90, 66, 56, .14)) drop-shadow(0 7px 5px rgba(90, 66, 56, .22));
+}
+.note .np {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  /* the top half is stuck down; the bottom half curls up toward you, so its sides draw in */
+  clip-path: polygon(0 0, 100% 0, 100.00% 50.00%, 99.94% 54.17%, 99.78% 58.33%, 99.50% 62.50%, 99.11% 66.67%, 98.61% 70.83%, 98.00% 75.00%, 97.28% 79.17%, 96.44% 83.33%, 95.50% 87.50%, 94.44% 91.67%, 93.28% 95.83%, 92.00% 100.00%, 8.00% 100.00%, 6.72% 95.83%, 5.56% 91.67%, 4.50% 87.50%, 3.56% 83.33%, 2.72% 79.17%, 2.00% 75.00%, 1.39% 70.83%, 0.89% 66.67%, 0.50% 62.50%, 0.22% 58.33%, 0.06% 54.17%, 0.00% 50.00%);
+  background-color: #FFF2A8;
   background-image:
-    radial-gradient(60px 46px at 0 100%, rgba(255, 253, 225, .7), rgba(255, 253, 225, 0) 70%),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 32%, rgba(214, 186, 70, .10) 34%, rgba(214, 186, 70, .16) 78%, rgba(255, 252, 222, .55) 96%, rgba(214, 186, 70, .25) 100%),
-    var(--paper-tex) !important;
-  background-size: 100% 100%, 100% 100%, 200px 200px !important;
-  box-shadow: 0 1px 1px rgba(90, 66, 56, .10), 0 14px 10px -8px rgba(90, 66, 56, .32), 6px 12px 10px -9px rgba(90, 66, 56, .22), -6px 12px 10px -9px rgba(90, 66, 56, .22) !important;
+    linear-gradient(to bottom, rgba(255, 255, 255, 0) 0 46%, rgba(214, 186, 70, .12) 52%, rgba(214, 186, 70, .2) 80%, rgba(255, 252, 222, .6) 95%, rgba(214, 186, 70, .3) 100%),
+    var(--paper-tex);
+  background-size: 100% 100%, 200px 200px;
 }
 .note::before, .note::after { content: none !important; display: none !important; }
 /* Recipes on the top half, custom foods on the bottom half */
@@ -949,7 +954,6 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 /* Note height follows how many choices it holds */
 .note.open { height: 60px !important; }
 .note.two.open { height: 104px !important; }
-.note { display: flex !important; flex-direction: column; justify-content: center; align-items: center; }
 .note span { padding-top: 0 !important; }
 .note.two .nedit { padding-top: 0 !important; }
 .food .note { right: 14px; }
@@ -1919,7 +1923,7 @@ function openNote(row, html, cls) {
   if (existing && existing.classList.contains('open')) return;
   closeNotes(); closeListNotes();
   const n = existing || document.createElement('div');
-  if (!existing) { n.className = 'note' + (cls ? ' ' + cls : ''); n.innerHTML = html; row.appendChild(n); }
+  if (!existing) { n.className = 'note' + (cls ? ' ' + cls : ''); n.innerHTML = '<div class="np">' + html + '</div>'; row.appendChild(n); }
   row.classList.add('has-note');
   // hang the note just below the calories number
   n.style.top = '6px';            // sits on the right side of the item; only longer notes hang off
