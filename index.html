@@ -790,6 +790,22 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .tile:not(.open) .food { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
 .tile:not(.open) .food.deep { visibility: hidden; }
 .tile:not(.open) .food:not(.top) .fmain, .tile:not(.open) .food:not(.top) .fthumb { visibility: hidden; }
+
+/* Rows sized so four stacked sections fit on the first screen */
+.grid { gap: 14px; }
+.tile, .tile:has(.food) { padding: 6px 12px 8px !important; gap: 8px !important; }
+.tile.extra { padding-top: 30px !important; }
+.tile.extra:has(.shead) { padding-top: 6px !important; }
+.tile:not(.open):has(.food) { padding-bottom: 8px !important; }
+.tile .food { height: var(--rowh, 80px); padding-top: 0; padding-bottom: 0; }
+.tile .food .fthumb { width: calc(var(--rowh, 80px) - 22px); height: calc(var(--rowh, 80px) - 22px); flex-basis: calc(var(--rowh, 80px) - 22px); }
+.tile:not(.open) .food + .food { margin-top: calc(-1 * var(--rowh, 80px) - 8px) !important; }
+
+.grid { gap: 12px !important; }
+.tile, .tile:has(.food) { padding: 6px 12px 8px !important; gap: 6px !important; }
+.shead { font-size: 17px; line-height: 1.25; }
+.rings { width: 190px; max-width: 48vw; }
+.tile:not(.open) .food + .food { margin-top: calc(-1 * var(--rowh, 80px) - 6px) !important; }
 </style>
 </head>
 <body>
@@ -1511,7 +1527,23 @@ function fitNames(root) {
   });
 }
 if (document.fonts) document.fonts.ready.then(fitNames);
-window.addEventListener('resize', fitNames);
+window.addEventListener('resize', () => { fitRows(); fitNames(); });
+// Size food papers so the date, rings and four stacked meal sections all fit without scrolling.
+function fitRows() {
+  const cs = getComputedStyle(appEl), screen = appEl.querySelector('.screen');
+  const gap = parseFloat(getComputedStyle(screen).rowGap) || 18;
+  const content = appEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const head = (foodsEl.querySelector('.shead') || { offsetHeight: 22 }).offsetHeight;
+  const tileFixed = head + 6 + 6 + 8, TGAP = 12, MINROW = 48;
+  const card = document.querySelector('.chart-card'), rings = document.getElementById('rings');
+  const cardPad = card.offsetHeight - rings.getBoundingClientRect().height;
+  // shrink the rings first (down to a point) so four stacked sections fit
+  const forRings = content - dateEl.offsetHeight - 2 * gap - (4 * (tileFixed + MINROW) + 3 * TGAP) - cardPad;
+  rings.style.width = Math.max(135, Math.min(205, Math.floor(forRings))) + 'px';
+  const used = dateEl.offsetHeight + document.querySelector('.chart-wrap').offsetHeight + 2 * gap;
+  const per = (content - used - 3 * TGAP) / 4;
+  foodsEl.style.setProperty('--rowh', Math.max(46, Math.min(80, Math.floor(per - tileFixed))) + 'px');
+}
 const dateEl = document.getElementById('date');
 function showDate() {
   dateEl.textContent = keyToDate(viewDay).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -1594,7 +1626,7 @@ async function renderFoods(newId) {
         '<div class="fkcal">' + n(f.kcal) + '</div></div>' +
     '</div>';
   pageSecs = secs;
-  requestAnimationFrame(fitNames);
+  requestAnimationFrame(() => { fitRows(); fitNames(); });
   foodsEl.innerHTML = secs.map((id, i) =>
     '<div class="tile sec-' + id + (id > 3 ? ' extra' : '') + (openSecs.has(id) ? ' open' : '') + '" data-slot="' + id + '" style="--tilt:' + TILTS[i % TILTS.length] + 'deg">' +
     secHead(id, items.filter((f) => f.slot === id)) +
