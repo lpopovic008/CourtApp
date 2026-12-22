@@ -723,8 +723,7 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .sbtn.show { display: flex; }
 .sbtn:active { transform: scale(.88); }
 .sbtn svg { width: 60px; height: 60px; }
-.sbtn svg path, .sbar .mag path { fill: none; stroke: #8FB8DD; stroke-linecap: round; stroke-linejoin: round; stroke-width: 6.5; stroke-opacity: .92; }
-.sbtn svg path:last-child, .sbar .mag path:last-child { stroke-width: 8.5; stroke-linecap: butt; }
+svg.mag path { fill: none !important; stroke: #8FB8DD !important; stroke-linecap: round; stroke-linejoin: round; stroke-width: 6.5; stroke-opacity: .92; }
 .search {
   position: fixed; inset: 0; z-index: 9;
   background-color: var(--paper); background-image: var(--paper-tex); background-size: 200px 200px;
@@ -762,9 +761,9 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .slist .food + .food { border-top: 1.5px dashed rgba(107, 85, 96, .22); }
 
 /* hand-drawn magnifier */
-.sbtn svg path, .sbar .mag path { stroke-width: 4.8 !important; stroke-linecap: round !important; stroke-opacity: .9; }
-.sbtn svg path.hdl, .sbar .mag path.hdl { stroke-width: 8.5 !important; stroke-linecap: butt !important; }
-.sbtn svg path.pass2, .sbar .mag path.pass2 { stroke-width: 3.6 !important; stroke-opacity: .4; }
+svg.mag path { stroke-width: 4.8 !important; stroke-linecap: round !important; stroke-opacity: .9 !important; }
+svg.mag path.hdl { stroke-width: 8.5 !important; stroke-linecap: butt !important; }
+svg.mag path.pass2 { stroke-width: 3.6 !important; stroke-opacity: .4 !important; }
 
 /* Search rows: brand under the name */
 .srow .fbrand { grid-column: 1; grid-row: 2; font-size: 14px; line-height: 1.2; color: #A28E97; white-space: nowrap; overflow: hidden; }
@@ -786,10 +785,15 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .bcbtn:active { transform: scale(.88); }
 .bcbtn svg { width: 80px; height: 80px; }
 .bcbtn svg path { fill: none; stroke: #5FC09B; stroke-opacity: .92; stroke-linecap: butt; }
-.fab svg.create path { fill: none; stroke-linejoin: round; }
-.fab svg.create .card { stroke: #E9A27C; stroke-width: 4.6; stroke-linecap: round; stroke-opacity: .9; }
-.fab svg.create .ln { stroke: #E9A27C; stroke-width: 2.6; stroke-linecap: round; stroke-opacity: .7; }
+svg.create path { fill: none; stroke-linejoin: round; }
+svg.create .card { stroke: #E9A27C !important; stroke-width: 4.6 !important; stroke-linecap: round !important; stroke-opacity: .9 !important; }
+svg.create .ln { stroke: #E9A27C !important; stroke-width: 2.6 !important; stroke-linecap: round !important; stroke-opacity: .7 !important; }
 .fab svg.create .pl { stroke: #5FC09B; stroke-width: 6.5; stroke-linecap: butt; stroke-opacity: .92; }
+
+/* Add page: three buttons drawn at about the same size */
+.fab:not(.right) svg.drawn { width: 64px !important; height: 64px !important; }
+.sbtn svg { width: 64px !important; height: 64px !important; }
+.xbtn svg.drawn { width: 60px !important; height: 60px !important; }
 </style>
 </head>
 <body>
@@ -1716,12 +1720,13 @@ const picker = document.getElementById('picker');
 const xbtn = document.getElementById('xbtn');
 const DRAW_ADD = '<svg viewBox="0 0 24 24"><path d="M12.3 5.2 L12.1 9 L11.9 13 L12.2 18.9"/><path d="M5.4 12.4 L9 12.1 L13.4 12.2 L18.7 11.6"/></svg>';
 const ICON_CREATE = '<svg class="drawn create" viewBox="0 0 48 48" aria-hidden="true"><path class="card" d="M14.5 31.5 L13.9 30.0 L13.5 28.3 L13.2 26.5 L10.4 25.3 L8.6 23.7 L7.7 21.7 L7.5 19.5 L8.3 17.1 L9.7 15.4 L11.9 14.7 L14.2 14.0 L16.3 15.0 L16.7 10.0 L17.9 8.6 L19.5 7.4 L21.4 6.5 L22.9 5.9 L25.1 6.0 L26.7 6.7 L28.6 7.4 L30.2 8.4 L31.2 10.1 L31.9 11.8 L33.9 14.4 L36.2 14.5 L37.9 15.4 L39.6 17.3 L40.1 19.6 L40.3 21.7 L39.3 23.6 L37.6 25.3 L35.7 26.4 L34.3 28.4 L34.2 29.8 L33.6 31.6"/><path class="card" d="M14.2 31.2 L14.3 33.9 L14.5 37.0 L14.6 39.6 L17.7 39.7 L20.9 39.3 L24.3 39.3 L27.3 39.3 L30.5 39.2 L33.8 39.2 L33.6 36.4 L33.6 33.6 L33.4 31.0 L30.0 30.9 L26.8 31.1 L23.7 31.3 L20.6 31.4 L17.6 31.1 L14.2 31.4"/><path class="ln" d="M20.6 33.6 L20.3 35.4 L20.4 37.6"/><path class="ln" d="M27.4 33.4 L27.4 35.4 L27.6 37.4"/></svg>';
+const ICON_SEARCH = document.querySelector('.sbar .mag').outerHTML;
 const ICON_BARCODE = '<svg class="drawn bars" viewBox="0 0 48 48" aria-hidden="true"><path stroke-width="6.5" d="M10.0 11.5 L10.2 14.6 L9.9 17.7 L10.3 20.9 L10.1 24.0 L9.9 27.1 L10.2 30.3 L10.0 33.4 L10.0 36.5"/><path stroke-width="3.6" d="M18.0 11.5 L18.2 14.6 L18.3 17.7 L18.5 20.9 L18.4 24.0 L18.6 27.1 L18.5 30.2 L18.4 33.4 L18.1 36.5"/><path stroke-width="7" d="M25.5 11.5 L25.3 14.6 L25.1 17.8 L25.2 20.9 L25.0 24.0 L25.3 27.1 L25.3 30.3 L25.3 33.4 L25.5 36.5"/><path stroke-width="3.6" d="M33.0 11.5 L33.2 14.6 L33.2 17.7 L33.3 20.9 L33.3 24.0 L33.1 27.1 L33.3 30.2 L33.1 33.4 L33.2 36.5"/><path stroke-width="5.5" d="M39.5 11.5 L39.8 14.6 L39.9 17.7 L40.2 20.9 L40.2 24.0 L40.0 27.1 L40.3 30.2 L40.0 33.4 L39.9 36.5"/></svg>';
 let mode = 'main';
 
 function setMode(m) {
   mode = m;
-  fab.innerHTML = m === 'main' ? ICON_PLUS : ICON_CREATE;
+  fab.innerHTML = m === 'main' ? ICON_PLUS : ICON_SEARCH;
   fab.classList.toggle('right', m === 'main');
   fab.classList.toggle('hide', m === 'item' || m === 'scan' || m === 'search');
   bcbtn.classList.toggle('show', m === 'main');
@@ -1923,7 +1928,7 @@ function closeSearch() {
   qEl.blur();
   setMode('picker');
 }
-sbtn.addEventListener('click', openSearch);
+sbtn.innerHTML = ICON_CREATE;   // new food / recipe — not hooked up yet
 slist.addEventListener('click', (e) => {
   const row = e.target.closest('.srow');
   if (!row || mode !== 'search') return;
@@ -1940,7 +1945,7 @@ slist.addEventListener('click', (e) => {
 
 fab.addEventListener('click', () => {
   if (mode === 'main') openPicker();
-  // picker: new food / recipe — not hooked up yet
+  else if (mode === 'picker') openSearch();
 });
 const bcbtn = document.getElementById('bcbtn');
 bcbtn.innerHTML = ICON_BARCODE;
