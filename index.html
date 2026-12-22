@@ -627,12 +627,47 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
   font-family: "Gloria Hallelujah", "Bradley Hand", cursive; font-size: 18px; line-height: 1.2;
   color: var(--ink); padding-left: 4px;
 }
+
+/* Calendar paper slid over the rings paper */
+.chart-wrap { position: relative; flex: 0 0 auto; z-index: 2; }
+.chart-wrap .chart-card { height: 100%; }
+.date { cursor: pointer; }
+.cal {
+  position: absolute; inset: 0; z-index: 3;
+  background-color: #FFFBF6; background-image: var(--paper-tex); background-size: 200px 200px;
+  border-radius: 3px; box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .35);
+  padding: 12px 2px;
+  transform: translateY(-24px) rotate(0.5deg); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform .32s cubic-bezier(.2,.85,.25,1), opacity .2s ease, visibility 0s linear .32s;
+}
+.cal.open { transform: rotate(0.5deg); opacity: 1; visibility: visible; pointer-events: auto; transition: transform .32s cubic-bezier(.2,.85,.25,1), opacity .2s ease; }
+.months {
+  height: 100%; display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain;
+}
+.months::-webkit-scrollbar { display: none; }
+.month {
+  flex: 0 0 50%; scroll-snap-align: start; padding: 0 5px; height: 100%;
+  display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(6, 1fr);
+  align-items: center; justify-items: center;
+}
+.month + .month { border-left: 1.5px dashed rgba(107, 85, 96, .18); }
+.cday {
+  position: relative; border: 0; background: none; padding: 0; width: 100%; height: 100%;
+  font: 400 14px "Gloria Hallelujah", "Bradley Hand", cursive; letter-spacing: -0.5px; color: var(--ink); cursor: pointer;
+}
+.cday.later { opacity: .3; cursor: default; }
+.cday.now { color: #D46F90; }
+.ring-mark { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; }
+.ring-mark path { fill: none; stroke: #E3869F; stroke-width: 2.4; stroke-linecap: round; }
 </style>
 </head>
 <body>
   <main class="app" id="app">
    <div class="screen">
     <div class="date" id="date"></div>
+    <div class="chart-wrap">
+    <div class="cal" id="cal"><div class="months" id="months"></div></div>
     <section class="card chart-card">
       <div class="goals" id="goals">
         <div class="goal goal-kcal" data-field="kcal"><span class="val"></span></div>
@@ -651,6 +686,7 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
         <g class="ring ring-fat" data-key="fat" data-r="40" clip-path="url(#clip-fat)"></g>
       </svg>
     </section>
+    </div>
 
     <section class="grid" id="grid">
       <div class="tile sec-0" data-slot="0"><div class="shead">Breakfast</div></div>
@@ -889,7 +925,11 @@ const db = (() => {
     },
   };
 })();
-const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const today = () => dayKey(new Date());
+// The day the home page is showing (today unless picked from the calendar).
+let viewDay = today(), viewingToday = true;
+const keyToDate = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 
 // ---------- Barcode scanner ----------
 const fab = document.getElementById('fab');
@@ -1244,7 +1284,7 @@ async function save() {
     barcode: p.barcode, name: p.name, brand: p.brand, image: p.image,
     amount: p.amount, unit: p.unit, basis: p.amount + ' ' + (p.unit === 'serving' && p.servingText ? '× ' + p.servingText : p.unit),
     kcal: r(v.kcal), protein: r(nutrients.proteins), carbs: r(nutrients.carbohydrates), fat: r(nutrients.fat),
-    nutrients, day: today(), ts: Date.now(),
+    nutrients, day: viewDay, ts: Date.now(),
   });
   closeScanner();
   closePicker();
@@ -1256,17 +1296,58 @@ const foodsEl = document.getElementById('grid');
 const appEl = document.getElementById('app');
 const dateEl = document.getElementById('date');
 function showDate() {
-  dateEl.textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  dateEl.textContent = keyToDate(viewDay).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
 showDate();
+
+// ---------- Calendar over the rings: two months side by side, swipe back ----------
+const calEl = document.getElementById('cal'), monthsEl = document.getElementById('months');
+const CAL_MONTHS = 36;
+const CIRCLE = '<svg class="ring-mark" viewBox="0 0 40 40"><path d="M22 6.5 C30 6 35.5 12 34.8 20.5 C34 29 27.5 34.4 19.6 34 C11.6 33.6 5.8 27.8 6.2 19.6 C6.6 11.8 12.4 6.6 20.6 6.2 C24 6 26.5 7.4 28.2 8.6"/></svg>';
+function buildCal() {
+  const now = new Date(), t = today();
+  let html = '';
+  for (let k = CAL_MONTHS - 1; k >= 0; k--) {
+    const first = new Date(now.getFullYear(), now.getMonth() - k, 1);
+    const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    html += '<div class="month">';
+    for (let b = 0; b < first.getDay(); b++) html += '<span></span>';     // Sunday first
+    for (let d = 1; d <= n; d++) {
+      const key = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
+      html += '<button class="cday' + (key === t ? ' now' : '') + (key > t ? ' later' : '') +
+        '" data-day="' + key + '">' + d + (key === viewDay ? CIRCLE : '') + '</button>';
+    }
+    html += '</div>';
+  }
+  monthsEl.innerHTML = html;
+}
+function openCal() {
+  buildCal();
+  calEl.classList.add('open');
+  // viewed month on the right, the month before it on the left
+  const vm = keyToDate(viewDay), now = new Date();
+  const back = (now.getFullYear() - vm.getFullYear()) * 12 + now.getMonth() - vm.getMonth();
+  const idx = Math.max(0, CAL_MONTHS - 2 - back);
+  monthsEl.scrollLeft = idx * (monthsEl.clientWidth / 2);
+}
+function closeCal() { calEl.classList.remove('open'); }
+dateEl.addEventListener('click', () => (calEl.classList.contains('open') ? closeCal() : openCal()));
+monthsEl.addEventListener('click', (e) => {
+  const b = e.target.closest('.cday');
+  if (!b || b.classList.contains('later')) return;
+  viewDay = b.dataset.day; viewingToday = viewDay === today();
+  closeCal();
+  renderFoods(null);
+});
 
 
 async function renderFoods(newId) {
   appEl.style.paddingBottom = '';
   showDate();
   let items = [];
-  try { items = await db.byDay(today()); } catch (e) {}
-  try { const g = await db.goalsFor(today()); goals = g ? { kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat } : { ...DEFAULT_GOALS }; } catch (e) {}
+  if (viewingToday) viewDay = today();
+  try { items = await db.byDay(viewDay); } catch (e) {}
+  try { const g = await db.goalsFor(viewDay); goals = g ? { kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat } : { ...DEFAULT_GOALS }; } catch (e) {}
   showGoals();
   lastItems = items;
   renderRings(items, newId === undefined && !renderFoods.done);
@@ -1341,7 +1422,7 @@ function rebalance(g, field, value) {
 
 goalsEl.addEventListener('click', (e) => {
   const el = e.target.closest('.goal');
-  if (!el || el.querySelector('input')) return;
+  if (!el || el.querySelector('input') || viewDay !== today()) return;
   const field = el.dataset.field, val = el.querySelector('.val');
   const input = document.createElement('input');
   input.type = 'text'; input.inputMode = 'numeric'; input.pattern = '[0-9]*';
