@@ -1028,7 +1028,12 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 
 
 /* Calendar: one month per page, centred; drawn arrows in the space either side */
-.month { flex: 0 0 100% !important; padding: 0 56px !important; }
+.month { flex: 0 0 100% !important; padding: 0 46px !important; grid-template-rows: none !important; grid-auto-rows: 29px !important; align-content: center !important; }
+.month .cday { font-size: 15px !important; }
+.month.six { grid-auto-rows: 26.5px !important; }
+.month.six .dsq { width: 25px; height: 25px; }
+.month.six .mname { font-size: 17px !important; }
+.month .mname { font-size: 18px !important; line-height: 1.1 !important; padding-bottom: 1px !important; }
 .month + .month { border-left: 0 !important; }
 .calarrow { position: absolute; top: 50%; width: 44px; height: 64px; margin-top: -32px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 2; -webkit-appearance: none; appearance: none; }
 .calarrow.prev { left: 6px; } .calarrow.next { right: 6px; }
@@ -1037,10 +1042,10 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .calarrow:active { transform: scale(.88); }
 
 /* Calendar day squares */
-.cday .dsq { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; z-index: -1; }
+.cday .dsq { position: absolute; left: 50%; top: 50%; width: 27px; height: 27px; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; z-index: -1; }
 .cday { isolation: isolate; }
 .cday.sq-today .ring-mark, .cday.sq-logged .ring-mark { display: none; }
-.cday .dsq path { fill: none; stroke: #E3869F; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cday .dsq path { fill: none; stroke: #E3869F; stroke-width: 2.9; stroke-linecap: round; stroke-linejoin: round; }
 .cday.sq-today { color: #7FA9D2 !important; }
 .cday.sq-today .dsq path { stroke: #8FB8DD; }
 .cday.sq-hit { color: #fff !important; }
@@ -1843,7 +1848,7 @@ function buildCal() {
   for (let k = CAL_MONTHS - 1; k >= 0; k--) {
     const first = new Date(now.getFullYear(), now.getMonth() - k, 1);
     const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    html += '<div class="month"><div class="mname">' + first.toLocaleDateString(undefined, { month: 'long' }) + '</div>';
+    html += '<div class="month' + (first.getDay() + n > 35 ? ' six' : '') + '"><div class="mname">' + first.toLocaleDateString(undefined, { month: 'long' }) + '</div>';
     for (let b = 0; b < first.getDay(); b++) html += '<span></span>';     // Sunday first
     for (let d = 1; d <= n; d++) {
       const key = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
@@ -1857,7 +1862,7 @@ function buildCal() {
 }
 // Drawn rounded square behind a date: pink for a past day with entries, blue for today.
 // Filled in (white number) on a day the protein goal was hit.
-const DAY_SQUARE = '<svg class="dsq" viewBox="0 0 40 40"><path d="M11.2 6.4 L28.9 6.1 Q34.2 6.3 34.1 11.6 L34.4 28.6 Q34.0 33.9 28.7 33.8 L11.5 34.2 Q6.1 33.9 6.3 28.5 L6.0 11.4 Q6.2 6.2 11.9 6.3"/></svg>';
+const DAY_SQUARE = '<svg class="dsq" viewBox="0 0 40 40"><path d="M8.6 2.6 L31.6 2.3 Q37.6 2.5 37.5 8.5 L37.8 31.4 Q37.4 37.5 31.4 37.4 L8.8 37.8 Q2.5 37.5 2.6 31.2 L2.3 8.7 Q2.5 2.5 9.4 2.5"/></svg>';
 async function markCalDays() {
   const t = today();
   let all = [];
