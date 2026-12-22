@@ -703,6 +703,15 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
 .smac span { display: inline-flex; align-items: center; white-space: nowrap; }
 .smac .dot { width: 9px; height: 9px; margin-right: 5px; }
 .tile.extra:has(.shead) { padding-top: 8px !important; }
+
+/* Full-size current month on the right; the month before peeks in, cut off, on the left */
+.month {
+  flex: 0 0 76%; scroll-snap-align: end; padding: 0 6px;
+  grid-template-rows: auto repeat(6, 1fr); grid-auto-rows: unset; align-content: stretch;
+}
+.month .cday { font-size: 17px; letter-spacing: 0; }
+.month .mname { font-size: 20px; margin-bottom: 0; }
+.ring-mark { width: 32px; height: 32px; }
 </style>
 </head>
 <body>
@@ -1412,8 +1421,8 @@ function openCal() {
   // viewed month on the right, the month before it on the left
   const vm = keyToDate(viewDay), now = new Date();
   const back = (now.getFullYear() - vm.getFullYear()) * 12 + now.getMonth() - vm.getMonth();
-  const idx = Math.max(0, CAL_MONTHS - 2 - back);
-  monthsEl.scrollLeft = idx * (monthsEl.clientWidth / 2);
+  const m = monthsEl.children[Math.max(0, CAL_MONTHS - 1 - back)];
+  monthsEl.scrollLeft = m.offsetLeft + m.offsetWidth - monthsEl.clientWidth;
 }
 function closeCal() { calEl.classList.remove('open'); }
 dateEl.addEventListener('click', () => (calEl.classList.contains('open') ? closeCal() : openCal()));
