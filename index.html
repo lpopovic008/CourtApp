@@ -762,6 +762,15 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
   padding: 12px 0; gap: 12px;
 }
 .slist .food + .food { border-top: 1.5px dashed rgba(107, 85, 96, .22); }
+
+/* Rows in a section: a messy stack until the section is tapped open */
+.tile .food { height: 80px; transform: rotate(var(--tilt)); transition: margin-top .35s cubic-bezier(.3,.9,.3,1), transform .35s cubic-bezier(.3,.9,.3,1); }
+.tile:not(.open) .food { transform: translateX(var(--dx)) rotate(var(--rot)); cursor: pointer; }
+.tile:not(.open) .food + .food { margin-top: -74px; }
+.tile:not(.open) .food:nth-of-type(n+5) { margin-top: -80px; }
+.tile:not(.open):has(.food) { cursor: pointer; padding-bottom: 16px; }
+.tile.open { cursor: pointer; }
+.tile.open .food { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -1432,6 +1441,7 @@ async function save() {
 
 // ---------- Today's saved foods ----------
 const foodsEl = document.getElementById('grid');
+const openSecs = new Set();   // sections spread out; the rest stay as a messy stack
 const appEl = document.getElementById('app');
 // Names get one line (running over the calories if needed); letters that don't fit are dropped, no "…".
 function fitNames(root) {
@@ -1531,8 +1541,11 @@ async function renderFoods(newId) {
       '<span><i class="dot dot-c"></i>' + sum('carbs') + '</span><span><i class="dot dot-f"></i>' + sum('fat') + '</span></span>' : '';
     return (SECTION_NAMES[id] || mac) ? '<div class="shead"><span class="sname">' + (SECTION_NAMES[id] || '') + '</span>' + mac + '</div>' : '';
   };
-  const row = (f) =>
-    '<div class="food' + (f.id === newId ? ' new' : '') + '" data-id="' + f.id + '">' +
+  // a little random tilt per paper, the same every time for the same food
+  const tilt = (id, k) => { const x = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453; return ((x - Math.floor(x)) * 2 - 1); };
+  const row = (f, i) =>
+    '<div class="food' + (f.id === newId ? ' new' : '') + '" data-id="' + f.id + '" style="--tilt:' + (tilt(f.id, 1) * 0.5).toFixed(2) + 'deg;--rot:' +
+      (tilt(f.id, 2) * 3.2).toFixed(2) + 'deg;--dx:' + (tilt(f.id, 3) * 5).toFixed(1) + 'px;z-index:' + (50 - i) + '">' +
       '<div class="fthumb"' + (f.image ? ' style="background-image:url(&quot;' + esc(f.image) + '&quot;)"' : '') + '></div>' +
       '<div class="fmain"><div class="fname">' + esc(f.name || f.barcode || '') + '</div>' +
         '<div class="fmac"><span><i class="dot dot-p"></i>' + n(f.protein) + '</span>' +
@@ -1543,12 +1556,13 @@ async function renderFoods(newId) {
   pageSecs = secs;
   requestAnimationFrame(fitNames);
   foodsEl.innerHTML = secs.map((id, i) =>
-    '<div class="tile sec-' + id + (id > 3 ? ' extra' : '') + '" data-slot="' + id + '" style="--tilt:' + TILTS[i % TILTS.length] + 'deg">' +
+    '<div class="tile sec-' + id + (id > 3 ? ' extra' : '') + (openSecs.has(id) ? ' open' : '') + '" data-slot="' + id + '" style="--tilt:' + TILTS[i % TILTS.length] + 'deg">' +
     secHead(id, items.filter((f) => f.slot === id)) +
-    items.filter((f) => f.slot === id).map(row).join('') + '</div>'
+    items.filter((f) => f.slot === id).sort((a, z) => (Number(z.kcal) || 0) - (Number(a.kcal) || 0)).map(row).join('') + '</div>'
   ).join('');
   if (newId != null) {
     const el = foodsEl.querySelector('[data-id="' + newId + '"]');
+    if (el) { const t = el.closest('.tile'); openSecs.add(+t.dataset.slot); t.classList.add('open'); }
     if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
   }
 }
@@ -1648,8 +1662,24 @@ foodsEl.addEventListener('click', async (e) => {
     setTimeout(() => renderFoods(null), 250);
     return;
   }
-  const row = e.target.closest('.food') || e.target.closest('.tile.extra');
-  if (!row) return;
+  const tile = e.target.closest('.tile');
+  if (!tile) return;
+  const hasFood = !!tile.querySelector('.food');
+  const slot = +tile.dataset.slot;
+  // a stacked section spreads out when tapped
+  if (hasFood && !tile.classList.contains('open')) {
+    e.stopPropagation(); closeNotes();
+    openSecs.add(slot); tile.classList.add('open');
+    return;
+  }
+  let row = e.target.closest('.food');
+  if (!row) {
+    // the colored paper itself: added sections keep their delete note in the top strip
+    const top = e.clientY - tile.getBoundingClientRect().top;
+    if (tile.classList.contains('extra') && (!hasFood || top < 34)) row = tile;
+    else if (hasFood) { e.stopPropagation(); closeNotes(); openSecs.delete(slot); tile.classList.remove('open'); return; }
+    else return;
+  }
   e.stopPropagation();
   const existing = row.querySelector('.note');
   if (existing && existing.classList.contains('open')) { closeNotes(); return; }
