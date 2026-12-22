@@ -683,6 +683,10 @@ svg.drawn.bars path { stroke-opacity: .92; stroke-linecap: butt; }
   margin: 8px 0 10px;
 }
 .nl-serv > span { font-size: 15px; }
+
+/* Label serving line as originally printed */
+.nl-serv.nl-serv-orig { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; padding: 6px 0; border-bottom: 9px solid var(--ink); }
+.nl-serv.nl-serv-orig b:last-child { text-align: right; }
 </style>
 </head>
 <body>
@@ -1158,7 +1162,7 @@ const roundAmt = (v, u) => (u === 'g' || u === 'ml' ? Math.round(v) : Math.round
 function labelHTML(p) {
   return '<div class="nl">' +
     '<div class="nl-head">Nutrition Facts</div>' +
-    '<div class="nl-serv"><b>Serving size</b> <span>' + esc(defaultServing(p).text) + '</span></div>' +
+    '<div class="nl-serv nl-serv-orig"><b>Serving size</b><b>' + esc(defaultServing(p).text) + '</b></div>' +
     '<div id="nlBody">' + labelBody(defaultServing(p)) + '</div>' +
     '</div>';
 }
