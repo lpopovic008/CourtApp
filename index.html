@@ -511,14 +511,9 @@ html, body { overflow: hidden; }
 }
 .tile:active { transform: rotate(var(--tilt)); box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .35); }
 .tile:has(.food.has-note) { z-index: 5; }
-.tile .food {
-  background: none; box-shadow: none; border: 0; border-radius: 0; transform: none;
-  padding: 10px 0; gap: 12px;
-}
-.tile .food + .food { border-top: 1.5px dashed rgba(107, 85, 96, .22); }
-.tile .food .fthumb { width: 46px; height: 46px; flex-basis: 46px; }
-.tile .food.gone { transform: translateX(30px); }
-.tile .food.new { animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+/* entries keep their white paper rows, sitting on the pastel paper */
+.tile:has(.food) { padding: 12px; gap: 12px; justify-content: flex-start; }
+.tile .food { background-color: #FFFBF6; }
 .foods { display: none; }
 
 /* Colors for sections (pastel paper) */
