@@ -1970,6 +1970,7 @@ async function renderFoods(newId) {
   showGoals();
   lastItems = items;
   document.querySelector('#eaten .val').textContent = Math.round(items.reduce((t, f) => t + (Number(f.kcal) || 0), 0));
+  fitRings();
   renderRings(items, newId === undefined && !renderFoods.done);
   renderFoods.done = true;
   const num = (x) => Number(x) || 0;   // most protein first; ties go to carbs, then fat
@@ -2012,6 +2013,23 @@ renderFoods();
 let lastItems = [];
 const goalsEl = document.getElementById('goals');
 
+// Rings as big as they can be without touching the numbers on either side.
+function fitRings() {
+  const svg = document.getElementById('rings'), card = svg.closest('.chart-card');
+  if (!card || !card.offsetWidth) return;
+  const boxes = [...card.querySelectorAll('#goals .goal .val, #goals .goal .dot, #eaten .val')].map((e) => e.getBoundingClientRect());
+  const c = card.getBoundingClientRect();
+  const fits = (w) => {
+    svg.style.width = w + 'px';
+    const r = svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = 0.46 * w + 4;
+    if (cy - rad < c.top + 4 || cy + rad > c.bottom - 4) return false;
+    return boxes.every((b) => Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)) > rad);
+  };
+  let lo = 80, hi = 280;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (fits(m)) lo = m; else hi = m; }
+  svg.style.width = lo + 'px';
+}
+addEventListener('resize', () => fitRings());
 function showGoals(changed) {
   goalsEl.querySelectorAll('.goal').forEach((el) => {
     const f = el.dataset.field, v = el.querySelector('.val');
@@ -2022,6 +2040,7 @@ function showGoals(changed) {
       if (changed && changed.includes(f)) { v.classList.remove('bump'); void v.offsetWidth; v.classList.add('bump'); }
     }
   });
+  fitRings();
 }
 
 function rebalance(g, field, value) {
