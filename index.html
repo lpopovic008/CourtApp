@@ -1084,6 +1084,17 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
   border-radius: 3px; box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .35);
   transform: rotate(-0.5deg);
 }
+
+/* Rings in the middle; calories eaten so far on the right, mirroring the goal on the left */
+.chart-card { position: relative; }
+.chart-card .rings { position: absolute; left: 50%; top: 50%; width: min(35vw, 22dvh, 136px); margin: 0; translate: -50% -50%; }
+.eaten {
+  margin-left: auto; align-self: flex-start; padding: 4px 0;
+  font-family: "Myfont", "Gloria Hallelujah", "Bradley Hand", cursive; color: var(--ink);
+  font-size: 30px; line-height: 1.1; white-space: nowrap; text-align: right;
+}
+.chart-card .goal-kcal { font-size: 30px; }
+.chart-card { min-height: calc(min(48vw, 30dvh, 205px) + 3px); }
 </style>
 </head>
 <body>
@@ -1099,6 +1110,7 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
         <div class="goal goal-macro" data-field="carbs"><i class="dot dot-c"></i><span class="val"></span></div>
         <div class="goal goal-macro" data-field="fat"><i class="dot dot-f"></i><span class="val"></span></div>
       </div>
+      <div class="eaten" id="eaten"><span class="val">0</span></div>
       <svg class="rings" id="rings" viewBox="0 0 200 200" aria-hidden="true">
         <defs>
           <clipPath id="clip-protein"><path clip-rule="evenodd" d="M8,100a92,92 0 1,0 184,0a92,92 0 1,0 -184,0ZM24,100a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z"/></clipPath>
@@ -1955,6 +1967,7 @@ async function renderFoods(newId) {
   try { const g = await db.goalsFor(viewDay); goals = g ? { kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat } : { ...DEFAULT_GOALS }; } catch (e) {}
   showGoals();
   lastItems = items;
+  document.querySelector('#eaten .val').textContent = Math.round(items.reduce((t, f) => t + (Number(f.kcal) || 0), 0));
   renderRings(items, newId === undefined && !renderFoods.done);
   renderFoods.done = true;
   const num = (x) => Number(x) || 0;   // most protein first; ties go to carbs, then fat
