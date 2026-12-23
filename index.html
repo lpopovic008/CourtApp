@@ -1066,6 +1066,9 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 /* Picker tile with no photo: the name written in its place */
 .pick.npick { display: grid; place-items: center; padding: 5px; overflow: hidden; }
 .pick .ptext { font: 400 16px/1.1 "Gloria Hallelujah", "Bradley Hand", cursive; color: var(--ink); text-align: center; overflow-wrap: normal; word-break: normal; hyphens: manual; max-width: 100%; }
+
+/* Meal names written on the section papers in the dropdown */
+.swatch:not(.add) { font: 400 17px "Gloria Hallelujah", "Bradley Hand", cursive; color: var(--ink); padding: 0 6px; white-space: nowrap; overflow: hidden; }
 </style>
 </head>
 <body>
@@ -1765,7 +1768,7 @@ function toggleChooser(ok) {
   const secs = getSections();
   const c = document.createElement('div');
   c.className = 'chooser';
-  c.innerHTML = secs.map((id) => '<button class="swatch sec-' + id + '" data-slot="' + id + '" aria-label="' + id + '"></button>').join('') +
+  c.innerHTML = secs.map((id) => '<button class="swatch sec-' + id + '" data-slot="' + id + '" aria-label="' + id + '">' + esc(SECTION_NAMES[id] || '') + '</button>').join('') +
     (secs.length < PALETTE.length ? '<button class="swatch add" data-add="1" aria-label="+">' + DRAW_ADD + '</button>' : '');
   ok.parentElement.appendChild(c);
   c.style.top = (ok.offsetTop + ok.offsetHeight + 4) + 'px';
