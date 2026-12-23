@@ -2383,6 +2383,63 @@ async function offSearch(query) {
   return [...b, ...a];
 }
 
+// ---------- USDA FoodData Central: plain foods (egg, milk, banana) with standard values ----------
+// Free key from api.data.gov/signup. DEMO_KEY works but only allows a few dozen searches an hour.
+const USDA_KEY = 'DEMO_KEY';
+const USDA = 'https://api.nal.usda.gov/fdc/v1/';
+// nutrient id -> [label key, divide by] (USDA gives per 100 g; mg values become g like the rest of the app)
+const USDA_NUTR = {
+  1003: ['proteins', 1], 1004: ['fat', 1], 1005: ['carbohydrates', 1], 1079: ['fiber', 1], 2000: ['sugars', 1], 1063: ['sugars', 1],
+  1235: ['added-sugars', 1], 1258: ['saturated-fat', 1], 1257: ['trans-fat', 1], 1292: ['monounsaturated-fat', 1], 1293: ['polyunsaturated-fat', 1],
+  1253: ['cholesterol', 1000], 1093: ['sodium', 1000], 1087: ['calcium', 1000], 1089: ['iron', 1000], 1092: ['potassium', 1000],
+};
+function parseUSDA(f) {
+  const n100 = {}; let kcal = null, kcalAlt = null;
+  (f.foodNutrients || []).forEach((x) => {
+    const id = x.nutrientId ?? (x.nutrient && x.nutrient.id), v = x.value ?? x.amount;
+    if (v == null) return;
+    if (id === 1008) kcal = v; else if (id === 2047 || id === 2048) kcalAlt = kcalAlt ?? v;
+    const m = USDA_NUTR[id];
+    if (m && n100[m[0]] == null) n100[m[0]] = v / m[1];
+  });
+  if (kcal == null) kcal = kcalAlt;
+  if (kcal == null && n100.proteins == null) return null;
+  const perG = { kcal: kcal == null ? null : kcal / 100, nutrients: Object.fromEntries(Object.entries(n100).map(([k, v]) => [k, v / 100])) };
+  const p = { barcode: 'usda:' + f.fdcId, fdcId: f.fdcId, usda: true, name: (f.description || '').trim(), brand: '', image: '',
+    servingText: '', servingG: null, liquid: false, perG, perServing: null };
+  const m = (f.foodMeasures || []).filter((x) => x.gramWeight > 0 && x.disseminationText && !/quantity not specified/i.test(x.disseminationText))
+    .sort((a, z) => (a.rank ?? 99) - (z.rank ?? 99))[0];
+  if (m) { p.servingG = m.gramWeight; p.servingText = m.disseminationText; }
+  return p;
+}
+async function usdaSearch(query) {
+  try {
+    const r = await fetch(USDA + 'foods/search?api_key=' + USDA_KEY + '&pageSize=30&dataType=' + encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)') +
+      '&query=' + encodeURIComponent(norm(query)));
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.foods || []).map(parseUSDA).filter(Boolean);
+  } catch (e) { return []; }
+}
+// A plain food's everyday portion ("1 large", "1 cup"), fetched once it's picked.
+async function usdaPortion(p) {
+  if (!p.usda || p.servingG) return p;
+  try {
+    const r = await fetch(USDA + 'food/' + p.fdcId + '?api_key=' + USDA_KEY);
+    if (!r.ok) return p;
+    const f = await r.json();
+    const ps = (f.foodPortions || []).filter((x) => x.gramWeight > 0);
+    const words = (x) => [x.modifier, x.portionDescription, x.measureUnit && x.measureUnit.name !== 'undetermined' ? x.measureUnit.name : '']
+      .filter((t) => t && !/quantity not specified|^\d+$/i.test(t))[0] || '';
+    const best = ps.find((x) => /large|medium|whole|cup|slice|tbsp|tablespoon|piece|fruit|egg/i.test(words(x))) || ps[0];
+    if (best) {
+      const amt = best.amount && best.amount !== 1 ? Math.round(best.amount * 100) / 100 + ' ' : '1 ';
+      return { ...p, servingG: best.gramWeight, servingText: (amt + words(best)).trim() || Math.round(best.gramWeight) + ' g' };
+    }
+  } catch (e) {}
+  return p;
+}
+
 async function runSearch() {
   const query = qEl.value, seq = ++searchSeq;
   if (!norm(query)) { found = []; showResults(); return; }
@@ -2393,8 +2450,14 @@ async function runSearch() {
     .filter((x) => x.s > 0.6).sort((a, z) => z.s - a.s).map((x) => x.p);
   if (seq !== searchSeq) return;
   found = local.slice(0, 8); showResults();
-  // 2) the food database, re-ranked so near-misses still come up
-  const raw = await offSearch(query);
+  // 2) plain foods from the USDA first (egg, milk...), then packaged foods, re-ranked so near-misses still come up
+  const offP = offSearch(query);
+  const usda = (await usdaSearch(query))
+    .map((p, i) => ({ p, s: matchScore(query, p.name) - p.name.length * 0.004 - i * 0.002 }))
+    .filter((x) => x.s > 0.3).sort((a, z) => z.s - a.s).map((x) => x.p).slice(0, 12);
+  if (seq !== searchSeq) return;
+  found = [...local.slice(0, 8), ...usda]; showResults();
+  const raw = await offP;
   if (seq !== searchSeq) return;
   const seen = new Set(local.map((p) => p.barcode).filter(Boolean)), out = [];
   raw.forEach((r, i) => {
@@ -2406,7 +2469,7 @@ async function runSearch() {
     out.push({ p, s: matchScore(query, p.name + ' ' + (p.brand || '')) - i * 0.004 });
   });
   out.sort((a, z) => z.s - a.s);
-  found = [...local.slice(0, 8), ...out.map((x) => x.p)].slice(0, 40);
+  found = [...local.slice(0, 8), ...usda, ...out.map((x) => x.p)].slice(0, 48);
   showResults();
 }
 qEl.addEventListener('input', () => {
@@ -2642,14 +2705,19 @@ document.getElementById('rOk').addEventListener('click', async () => {
   closeRecipe();
   showCustoms();
 });
-slist.addEventListener('click', (e) => {
+slist.addEventListener('click', async (e) => {
   const row = e.target.closest('.srow');
   if (!row || mode !== 'search') return;
-  const p = found[+row.dataset.i];
+  let p = found[+row.dataset.i];
   if (!p) return;
   qEl.blur();
   itemFrom = 'search';
   setMode('item');
+  if (p.usda && !p.servingG) {          // plain food: look up its everyday portion first
+    showSheet('<div class="dots"><i></i><i></i><i></i></div>');
+    p = await usdaPortion(p);
+    if (mode !== 'item') return;
+  }
   current = { ...p, slot: null };
   current.unit = p.lastUnit && unitsFor(p).includes(p.lastUnit) ? p.lastUnit : (p.servingG || !p.perG ? 'serving' : (p.liquid ? 'ml' : 'g'));
   current.amount = p.lastAmount ?? (current.unit === 'serving' ? 1 : 100);
