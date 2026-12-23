@@ -1076,6 +1076,14 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 
 /* Meal names written on the section papers in the dropdown */
 .swatch:not(.add) { font: 400 17px "Myfont", "Gloria Hallelujah", "Bradley Hand", cursive; color: var(--ink); padding: 0 6px; white-space: nowrap; overflow: hidden; }
+
+/* Pastel blue paper peeking out behind the rings paper, same tilt, a little bigger */
+.chart-wrap::before {
+  content: ""; position: absolute; inset: -7px -7px -7px -7px; z-index: -1; pointer-events: none;
+  background-color: #CFE3F4; background-image: var(--paper-tex); background-size: 200px 200px;
+  border-radius: 3px; box-shadow: var(--lift), inset 0 0 0 1px rgba(255, 255, 255, .35);
+  transform: rotate(-0.5deg);
+}
 </style>
 </head>
 <body>
