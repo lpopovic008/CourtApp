@@ -1,6 +1,6 @@
 // Serve instantly from cache, refresh the cache in the background.
-const CACHE = 'app-v109';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png', 'paper.png', 'fonts/gloria-hallelujah.woff2', 'fonts/grape-nuts.woff2',
+const CACHE = 'app-v110';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png', 'paper.png', 'fonts/gloria-hallelujah.woff2', 'fonts/grape-nuts.woff2', 'fonts/myfont.ttf',
   'vendor/barcode-detector.js', 'vendor/zxing_reader.wasm'];
 
 self.addEventListener('install', (e) => {
