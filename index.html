@@ -1957,7 +1957,8 @@ async function renderFoods(newId) {
   lastItems = items;
   renderRings(items, newId === undefined && !renderFoods.done);
   renderFoods.done = true;
-  items.sort((a, b) => (Number(b.kcal) || 0) - (Number(a.kcal) || 0) || a.ts - b.ts);   // most calories first
+  const num = (x) => Number(x) || 0;   // most protein first; ties go to carbs, then fat
+  items.sort((a, b) => num(b.protein) - num(a.protein) || num(b.carbs) - num(a.carbs) || num(b.fat) - num(a.fat) || a.ts - b.ts);
   const n = (v) => (v == null ? '–' : Math.round(v));
   const secs = [0, 1, 2, 3, ...getExtras(viewDay).filter((x) => x > 3)];
   items.forEach((f) => { if (f.slot == null) f.slot = slotForTime(f.ts); if (!secs.includes(f.slot)) secs.push(f.slot); });
