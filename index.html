@@ -125,8 +125,8 @@ html, body {
 .ring-protein path.streak { stroke: #B8506F; }
 .ring-carbs   path.streak { stroke: #6E4FC0; }
 .ring-fat     path.streak { stroke: #2E9670; }
-.rings path.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: draw .07s ease-in-out forwards; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
+.rings path.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; animation: draw .07s ease-in-out both; }
+@keyframes draw { 0% { stroke-dashoffset: 1; opacity: 0; } 6% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }   /* hidden until its stroke starts, so no round-cap dots wait on the ring */
 
 /* 2x2 grid */
 .grid {
