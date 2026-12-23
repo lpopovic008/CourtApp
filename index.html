@@ -1060,6 +1060,10 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .pick.rpt path { fill: none; stroke: #8FB8DD; stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .92; }
 .pick.rpt.none { opacity: .45; cursor: default; }
 .pick.rpt.none:active { transform: none; box-shadow: 3px 3px 0 rgba(107, 85, 96, .18); }
+
+/* Picker tile with no photo: the name written in its place */
+.pick.npick { display: grid; place-items: center; padding: 5px; overflow: hidden; }
+.pick .ptext { font: 400 16px/1.1 "Gloria Hallelujah", "Bradley Hand", cursive; color: var(--ink); text-align: center; overflow-wrap: normal; word-break: normal; hyphens: manual; max-width: 100%; }
 </style>
 </head>
 <body>
@@ -2220,12 +2224,23 @@ async function fillBlocks() {
     b.innerHTML = '<div class="picks"><div class="pick rpt' + (y.length ? '' : ' none') + '">' + ICON_REPEAT + '</div>' + items.map((it) =>
       (isCustom(it.entry)
         ? '<div class="pick bpick" data-key="' + esc(it.key) + '">' + iconFor(it.entry) + '<span class="plabel" data-full="' + esc(it.entry.name || '') + '"></span></div>'
-        : '<div class="pick" data-key="' + esc(it.key) + '"' +
-          (it.entry.image ? ' style="background-image:url(&quot;' + esc(it.entry.image) + '&quot;)"' : '') + '></div>')
+        : it.entry.image
+          ? '<div class="pick" data-key="' + esc(it.key) + '" style="background-image:url(&quot;' + esc(it.entry.image) + '&quot;)"></div>'
+          : '<div class="pick npick" data-key="' + esc(it.key) + '"><span class="ptext">' + esc(it.entry.name || '') + '</span></div>')
     ).join('') + '</div>';
     b._items = items;
   });
   fitPickLabels();
+  fitPickText();
+}
+// No photo: the food's name fills the tile instead, as big as it fits.
+function fitPickText() {
+  picker.querySelectorAll('.ptext').forEach((el) => {
+    const box = el.parentElement;
+    let fs = 19;
+    el.style.fontSize = fs + 'px';
+    while (fs > 9 && (el.scrollHeight > box.clientHeight - 8 || el.scrollWidth > box.clientWidth - 8)) { fs -= 1; el.style.fontSize = fs + 'px'; }
+  });
 }
 
 async function productForEntry(en, key) {
