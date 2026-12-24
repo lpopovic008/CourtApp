@@ -2410,7 +2410,8 @@ function matchScore(query, text) {
 function relevance(query, p) {
   const qs = norm(query).split(' ').filter(Boolean), ws = norm(p.name || '').split(' ').filter(Boolean);
   let s = Math.max(matchScore(query, p.name || ''), matchScore(query, (p.name || '') + ' ' + (p.brand || '')) - 0.1);
-  const extra = ws.filter((w) => !qs.some((q) => wordScore(q, w) >= 0.7)).length;
+  const plain = /^(whole|raw|fresh|plain|large|medium|regular|cooked|boiled|grade|a|ns|as|to|fat)$/;   // words that don't make a food less basic
+  const extra = ws.filter((w) => !plain.test(w) && !qs.some((q) => wordScore(q, w) >= 0.7)).length;
   s -= Math.min(0.35, extra * 0.05);
   if (ws.length && qs.length && wordScore(qs[0], ws[0]) >= 0.9) s += 0.06;   // name starts with what was typed
   if (p.own) s += 0.15;
@@ -2503,11 +2504,12 @@ async function usdaSearch(query) {
 }
 async function usdaFetch(query) {
   try {
-    const r = await fetch(USDA + 'foods/search?api_key=' + USDA_KEY + '&pageSize=30&dataType=' + encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)') +
+    // each food type as its own dataType= (a comma list is rejected); 100 deep, since USDA's own order buries plain foods
+    const r = await fetch(USDA + 'foods/search?api_key=' + USDA_KEY + '&pageSize=100&dataType=Foundation&dataType=SR%20Legacy&dataType=Survey%20%28FNDDS%29' +
       '&query=' + encodeURIComponent(norm(query)));
     if (!r.ok) return [];
     const j = await r.json();
-    return (j.foods || []).map(parseUSDA).filter(Boolean);
+    return (j.foods || []).map(parseUSDA).filter(Boolean).slice(0, 100);
   } catch (e) { return []; }
 }
 // A plain food's everyday portion ("1 large", "1 cup"), fetched once it's picked.
@@ -2517,8 +2519,9 @@ async function usdaPortion(p) {
     const r = await fetch(USDA + 'food/' + p.fdcId + '?api_key=' + USDA_KEY);
     if (!r.ok) return p;
     const f = await r.json();
-    const ps = (f.foodPortions || []).filter((x) => x.gramWeight > 0);
-    const words = (x) => [x.modifier, x.portionDescription, x.measureUnit && x.measureUnit.name !== 'undetermined' ? x.measureUnit.name : '']
+    const ps = (f.foodPortions || []).filter((x) => x.gramWeight > 0 && !/racc/i.test((x.measureUnit && x.measureUnit.name) || ''));
+    const unit = (x) => (x.measureUnit && !/^(undetermined|racc)$/i.test(x.measureUnit.name) ? x.measureUnit.name : '');
+    const words = (x) => [unit(x), x.modifier, x.portionDescription]
       .filter((t) => t && !/quantity not specified|^\d+$/i.test(t))[0] || '';
     const best = ps.find((x) => /large|medium|whole|cup|slice|tbsp|tablespoon|piece|fruit|egg/i.test(words(x))) || ps[0];
     if (best) {
