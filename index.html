@@ -775,6 +775,7 @@ svg.mag path.pass2 { stroke-width: 3.6 !important; stroke-opacity: .4 !important
 /* Search rows: brand under the name */
 .srow .fbrand { grid-column: 1; grid-row: 2; font-size: 14px; line-height: 1.2; color: #A28E97; white-space: nowrap; overflow: hidden; }
 .srow .fmac { grid-row: 3; }
+.srow .fkcal .fusda { display: block; font-size: 14px; line-height: 1.2; color: #A28E97; text-align: right; }
 .srow .fkcal { grid-row: 1 / span 3; }
 .srow.wide .fkcal { grid-row: 3; }
 
@@ -2386,6 +2387,7 @@ function editDist(a, b) {           // Damerau-Levenshtein (adjacent swaps count
 // How well one typed word matches one word of a name (0..1).
 function wordScore(q, w) {
   if (w === q) return 1;
+  if (w.replace(/e?s$/, '') === q.replace(/e?s$/, '')) return 0.97;   // egg / eggs
   if (w.startsWith(q)) return 0.92;
   if (q.length >= 3 && w.includes(q)) return 0.8;
   const pre = w.slice(0, q.length + 1), allow = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0;
@@ -2403,6 +2405,18 @@ function matchScore(query, text) {
   return tot / qs.length;
 }
 
+// How well a result answers the search: matching words count, extra words cost a little,
+// so "Egg, whole, raw" beats "Egg noodles, cooked, enriched, with added salt".
+function relevance(query, p) {
+  const qs = norm(query).split(' ').filter(Boolean), ws = norm(p.name || '').split(' ').filter(Boolean);
+  let s = Math.max(matchScore(query, p.name || ''), matchScore(query, (p.name || '') + ' ' + (p.brand || '')) - 0.1);
+  const extra = ws.filter((w) => !qs.some((q) => wordScore(q, w) >= 0.7)).length;
+  s -= Math.min(0.35, extra * 0.05);
+  if (ws.length && qs.length && wordScore(qs[0], ws[0]) >= 0.9) s += 0.06;   // name starts with what was typed
+  if (p.own) s += 0.15;
+  if (p.usda) s += 0.06;                                                     // plain food over a brand, all else equal
+  return s;
+}
 // Values per serving (or per 100 g) for a result row.
 function rowValues(p) {
   const q = defaultServing(p), v = amountValues(q);
@@ -2417,7 +2431,7 @@ function resultRow(p, i) {
       '<div class="fmac"><span><i class="dot dot-p"></i>' + n(v.protein) + '</span>' +
       '<span><i class="dot dot-c"></i>' + n(v.carbs) + '</span>' +
       '<span><i class="dot dot-f"></i>' + n(v.fat) + '</span></div>' +
-      '<div class="fkcal">' + n(v.kcal) + '</div></div>' +
+      '<div class="fkcal">' + n(v.kcal) + (p.usda ? '<span class="fusda">usda</span>' : '') + '</div></div>' +
     '</div>';
 }
 function showResults() {
@@ -2475,7 +2489,19 @@ function parseUSDA(f) {
   if (m) { p.servingG = m.gramWeight; p.servingText = m.disseminationText; }
   return p;
 }
+const usdaCache = new Map();
 async function usdaSearch(query) {
+  const key = norm(query);
+  if (usdaCache.has(key)) return usdaCache.get(key);
+  try {
+    const hit = JSON.parse(localStorage.getItem('usda:' + key) || 'null');
+    if (hit && Date.now() - hit.t < 30 * 864e5) { usdaCache.set(key, hit.r); return hit.r; }
+  } catch (e) {}
+  const r = await usdaFetch(query);
+  if (r.length) { usdaCache.set(key, r); try { localStorage.setItem('usda:' + key, JSON.stringify({ t: Date.now(), r })); } catch (e) {} }
+  return r;
+}
+async function usdaFetch(query) {
   try {
     const r = await fetch(USDA + 'foods/search?api_key=' + USDA_KEY + '&pageSize=30&dataType=' + encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)') +
       '&query=' + encodeURIComponent(norm(query)));
@@ -2509,30 +2535,28 @@ async function runSearch() {
   // 1) your own saved foods, instantly
   let mine = [];
   try { mine = await db.allProducts(); } catch (e) {}
-  const local = mine.map((p) => ({ p: { ...p, own: true }, s: matchScore(query, p.name + ' ' + (p.brand || '')) + 0.15 }))
-    .filter((x) => x.s > 0.6).sort((a, z) => z.s - a.s).map((x) => x.p);
+  const local = mine.map((p) => ({ ...p, own: true })).filter((p) => matchScore(query, p.name + ' ' + (p.brand || '')) > 0.6);
+  const rank = (list) => list.map((p, i) => ({ p, s: relevance(query, p) - i * 0.0005 })).sort((a, z) => z.s - a.s).map((x) => x.p);
   if (seq !== searchSeq) return;
-  found = local.slice(0, 8); showResults();
-  // 2) plain foods from the USDA first (egg, milk...), then packaged foods, re-ranked so near-misses still come up
+  found = rank(local).slice(0, 8); showResults();
+  // 2) plain foods (USDA) and packaged foods, all ranked together by how well they match
   const offP = offSearch(query);
-  const usda = (await usdaSearch(query))
-    .map((p, i) => ({ p, s: matchScore(query, p.name) - p.name.length * 0.004 - i * 0.002 }))
-    .filter((x) => x.s > 0.3).sort((a, z) => z.s - a.s).map((x) => x.p).slice(0, 12);
+  const mineCodes = new Set(local.map((p) => p.barcode).filter(Boolean));
+  const usda = norm(query).length < 2 ? [] : (await usdaSearch(query)).filter((p) => !mineCodes.has(p.barcode) && matchScore(query, p.name) > 0.3);
   if (seq !== searchSeq) return;
-  found = [...local.slice(0, 8), ...usda]; showResults();
+  found = rank([...local, ...usda]).slice(0, 48); showResults();
   const raw = await offP;
   if (seq !== searchSeq) return;
-  const seen = new Set(local.map((p) => p.barcode).filter(Boolean)), out = [];
-  raw.forEach((r, i) => {
+  const seen = new Set(local.map((p) => p.barcode).filter(Boolean)), off = [];
+  raw.forEach((r) => {
     const code = String(r.code || '');
     if (!code || seen.has(code)) return;
     const p = parseOFF(code, r);
     if (!p || !p.name) return;
     seen.add(code);
-    out.push({ p, s: matchScore(query, p.name + ' ' + (p.brand || '')) - i * 0.004 });
+    off.push(p);
   });
-  out.sort((a, z) => z.s - a.s);
-  found = [...local.slice(0, 8), ...usda, ...out.map((x) => x.p)].slice(0, 48);
+  found = rank([...local, ...usda, ...off]).slice(0, 48);
   showResults();
 }
 qEl.addEventListener('input', () => {
