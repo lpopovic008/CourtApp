@@ -1328,8 +1328,51 @@ function mealStrokes(r, s0, s1, seed) {
   });
 })();
 
+// "What's left" view: one unbroken outline of the uneaten part of the band, drawn back from the top.
+function outlineStrokes(r, s0, s1, seed) {
+  const rand = rng(seed), j = (n) => (rand() - 0.5) * 2 * n;
+  const w = 3.4, ro = r + BAND / 2 - w / 2 - 0.6, ri = r - BAND / 2 + w / 2 + 0.6;
+  const full = s1 - s0 >= 2 * Math.PI * r - 0.5;
+  const pt = (rr, sArc) => (100 + rr * Math.cos(sArc / r)).toFixed(2) + ',' + (100 + rr * Math.sin(sArc / r)).toFixed(2);
+  const arc = (rr, a, b, first) => {
+    const n = Math.max(3, Math.ceil(Math.abs(b - a) / 4)); let d = '';
+    for (let k = 0; k <= n; k++) { const t = k / n; d += (first && !k ? 'M' : 'L') + pt(rr + Math.sin(t * Math.PI) * j(0.35), a + (b - a) * t); }
+    return d;
+  };
+  const passes = [];
+  for (let pass = 0; pass < 2; pass++) {
+    const width = pass ? 1.2 + rand() * 0.6 : w + j(0.2), o = pass ? 0.3 : 0.85 + j(0.05);
+    if (full) {
+      [ro, ri].forEach((rr) => passes.push({ d: arc(rr, s0, s0 + 2 * Math.PI * r + 1, true), len: 2 * Math.PI * r, w: width, o, streak: !!pass }));
+    } else {
+      const a = s0 + 0.4, b = s1 - 0.4;
+      const d = arc(ro, b, a, true) + 'L' + pt(ri, a) + arc(ri, a, b, false).replace(/^M/, 'L') + 'Z';
+      passes.push({ d, len: 2 * (b - a) + 2 * BAND, w: width, o, streak: !!pass });
+    }
+  }
+  return passes;
+}
 function renderRings(items, animateAll) {
   const meals = groupMeals(items);
+  if (localStorage.getItem('showLeft') === '1') {
+    document.querySelectorAll('#rings .ring').forEach((g) => {
+      const key = g.dataset.key, r = +g.dataset.r, C = 2 * Math.PI * r;
+      g.textContent = '';
+      const eaten = items.reduce((t, f) => t + (Number(f[key]) || 0), 0);
+      const left = goals[key] > 0 ? Math.max(0, Math.min(1, 1 - eaten / goals[key])) : 0;
+      if (left * C <= 1) return;
+      let delay = 0;
+      outlineStrokes(r, C - left * C, C, key.length * 13).forEach((st) => {
+        const el = document.createElementNS(SVGNS, 'path');
+        el.setAttribute('d', st.d); el.setAttribute('stroke-width', st.w.toFixed(2)); el.setAttribute('stroke-opacity', st.o.toFixed(2));
+        el.setAttribute('pathLength', '1');
+        if (st.streak) el.classList.add('streak');
+        if (animateAll) { const dur = Math.max(120, st.len * 1.6); el.classList.add('draw'); el.style.animationDelay = delay + 'ms'; el.style.animationDuration = dur + 'ms'; delay += dur * 0.5; }
+        g.appendChild(el);
+      });
+    });
+    return;
+  }
   document.querySelectorAll('#rings .ring').forEach((g) => {
     const key = g.dataset.key, r = +g.dataset.r, C = 2 * Math.PI * r;
     g.textContent = '';
@@ -2041,6 +2084,7 @@ document.getElementById('eaten').addEventListener('click', (e) => {
   e.stopPropagation();
   showLeft = !showLeft; localStorage.setItem('showLeft', showLeft ? '1' : '0');
   showEaten();
+  renderRings(lastItems || [], true);
   document.querySelectorAll('#eaten .val').forEach((v) => { v.classList.remove('bump'); void v.offsetWidth; v.classList.add('bump'); });
 });
 // Rings as big as they can be without touching the numbers on either side.
