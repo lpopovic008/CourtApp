@@ -1352,16 +1352,14 @@ function outlineStrokes(r, s0, s1, seed) {
   }
   return passes;
 }
-function renderRings(items, animateAll) {
-  const meals = groupMeals(items);
-  if (localStorage.getItem('showLeft') === '1') {
+function outlineLeft(items, animateAll, startDelay) {
+  {
     document.querySelectorAll('#rings .ring').forEach((g) => {
       const key = g.dataset.key, r = +g.dataset.r, C = 2 * Math.PI * r;
-      g.textContent = '';
       const eaten = items.reduce((t, f) => t + (Number(f[key]) || 0), 0);
       const left = goals[key] > 0 ? Math.max(0, Math.min(1, 1 - eaten / goals[key])) : 0;
       if (left * C <= 1) return;
-      let delay = 0;
+      let delay = startDelay;
       outlineStrokes(r, C - left * C, C, key.length * 13).forEach((st) => {
         const el = document.createElementNS(SVGNS, 'path');
         el.setAttribute('d', st.d); el.setAttribute('stroke-width', st.w.toFixed(2)); el.setAttribute('stroke-opacity', st.o.toFixed(2));
@@ -1371,8 +1369,10 @@ function renderRings(items, animateAll) {
         g.appendChild(el);
       });
     });
-    return;
   }
+}
+function renderRings(items, animateAll) {
+  const meals = groupMeals(items);
   document.querySelectorAll('#rings .ring').forEach((g) => {
     const key = g.dataset.key, r = +g.dataset.r, C = 2 * Math.PI * r;
     g.textContent = '';
@@ -1406,6 +1406,7 @@ function renderRings(items, animateAll) {
       pos += len;
     });
   });
+  if (localStorage.getItem('showLeft') === '1') outlineLeft(items, animateAll, animateAll ? 400 : 0);
 }
 // ---------- Local storage (IndexedDB) ----------
 const db = (() => {
