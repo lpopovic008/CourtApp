@@ -1330,27 +1330,28 @@ function mealStrokes(r, s0, s1, seed) {
 
 // "What's left" view: one unbroken outline of the uneaten part of the band, drawn back from the top.
 function outlineStrokes(r, s0, s1, seed) {
+  // same marker as the fill: its width, ink and faint streaks; one edge of the band per stroke
   const rand = rng(seed), j = (n) => (rand() - 0.5) * 2 * n;
-  const w = 3.4, ro = r + BAND / 2 - w / 2 - 0.6, ri = r - BAND / 2 + w / 2 + 0.6;
-  const full = s1 - s0 >= 2 * Math.PI * r - 0.5;
+  const w = 4.6, alpha = 0.82, ro = r + BAND / 2 - w / 2 - 0.4, ri = r - BAND / 2 + w / 2 + 0.4;
+  const C = 2 * Math.PI * r, full = s1 - s0 >= C - 0.5;
   const pt = (rr, sArc) => (100 + rr * Math.cos(sArc / r)).toFixed(2) + ',' + (100 + rr * Math.sin(sArc / r)).toFixed(2);
-  const arc = (rr, a, b, first) => {
+  const arc = (rr, a, b) => {
     const n = Math.max(3, Math.ceil(Math.abs(b - a) / 4)); let d = '';
-    for (let k = 0; k <= n; k++) { const t = k / n; d += (first && !k ? 'M' : 'L') + pt(rr + Math.sin(t * Math.PI) * j(0.35), a + (b - a) * t); }
+    for (let k = 0; k <= n; k++) { const t = k / n; d += (k ? 'L' : 'M') + pt(rr + Math.sin(t * Math.PI) * j(0.5), a + (b - a) * t); }
     return d;
   };
-  const passes = [];
-  for (let pass = 0; pass < 2; pass++) {
-    const width = pass ? 1.2 + rand() * 0.6 : w + j(0.2), o = pass ? 0.3 : 0.85 + j(0.05);
-    if (full) {
-      [ro, ri].forEach((rr) => passes.push({ d: arc(rr, s0, s0 + 2 * Math.PI * r + 1, true), len: 2 * Math.PI * r, w: width, o, streak: !!pass }));
-    } else {
-      const a = s0 + 0.4, b = s1 - 0.4;
-      const d = arc(ro, b, a, true) + 'L' + pt(ri, a) + arc(ri, a, b, false).replace(/^M/, 'L') + 'Z';
-      passes.push({ d, len: 2 * (b - a) + 2 * BAND, w: width, o, streak: !!pass });
-    }
-  }
-  return passes;
+  const out = [];
+  const add = (d, len) => {
+    out.push({ d, len, w: w + j(0.25), o: alpha + j(0.04) });
+    if (rand() < 0.6) out.push({ d, len, w: 0.7 + rand() * 0.7, o: 0.14 + rand() * 0.1, streak: true });
+  };
+  if (full) { add(arc(ro, s0, s0 + C + 2), C); add(arc(ri, s0 + C + 2, s0), C); return out; }
+  const a = s0 + w / 2, b = s1 - w / 2;
+  add(arc(ro, b, a), b - a);
+  add('M' + pt(ro + j(0.4), a + j(0.4)) + 'L' + pt(ri + j(0.4), a + j(0.4)), BAND);
+  add(arc(ri, a, b), b - a);
+  add('M' + pt(ri + j(0.4), b + j(0.4)) + 'L' + pt(ro + j(0.4), b + j(0.4)), BAND);
+  return out;
 }
 function outlineLeft(items, animateAll, startDelay) {
   {
@@ -1372,7 +1373,8 @@ function outlineLeft(items, animateAll, startDelay) {
   }
 }
 function renderRings(items, animateAll) {
-  const meals = groupMeals(items);
+  const left = localStorage.getItem('showLeft') === '1';
+  const meals = left ? (items.length ? [{ id: 'all', items }] : []) : groupMeals(items);   // what's-left view: one solid ring, no meal breaks
   document.querySelectorAll('#rings .ring').forEach((g) => {
     const key = g.dataset.key, r = +g.dataset.r, C = 2 * Math.PI * r;
     g.textContent = '';
@@ -1383,7 +1385,7 @@ function renderRings(items, animateAll) {
       const grams = m.items.reduce((t, f) => t + (Number(f[key]) || 0), 0);
       const len = goals[key] > 0 ? Math.min(C - pos, (grams / goals[key]) * C) : 0;
       if (len <= 0.5) return;
-      const strokes = mealStrokes(r, pos, pos + len, m.id * 7 + key.length);
+      const strokes = mealStrokes(r, pos, pos + len, (m.id === 'all' ? 91 : m.id * 7) + key.length);
       const id = key + ':' + m.id;
       const seen = animateAll ? 0 : (drawn[id] || 0);
       strokes.forEach((st, i) => {
