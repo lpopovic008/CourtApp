@@ -1822,7 +1822,7 @@ function parseOFF(code, p) {
     };
     const per100 = set('_100g'), perServing = set('_serving');
     let servingG = num(p.serving_quantity);
-    if (!(servingG > 0)) servingG = null;
+    if (!(servingG >= 2)) servingG = null;               // "1 g" servings are entry mistakes: fall back to 100 g
     const scale = (b, k) => b && { kcal: b.kcal == null ? null : b.kcal * k, nutrients: Object.fromEntries(Object.entries(b.nutrients).map(([n, v]) => [n, v * k])) };
     const perG = per100 ? scale(per100, 1 / 100) : (perServing && servingG ? scale(perServing, 1 / servingG) : null);
     if (!perG && !perServing) return null;
@@ -2456,14 +2456,34 @@ function matchScore(query, text) {
 // so "Egg, whole, raw" beats "Egg noodles, cooked, enriched, with added salt".
 function relevance(query, p) {
   const qs = norm(query).split(' ').filter(Boolean), ws = norm(p.name || '').split(' ').filter(Boolean);
-  let s = Math.max(matchScore(query, p.name || ''), matchScore(query, (p.name || '') + ' ' + (p.brand || '')) - 0.1);
+  const nameS = matchScore(query, p.name || ''), brandS = p.brand ? matchScore(query, p.brand) : 0;
+  const byBrand = brandS >= 0.9 && nameS < 0.7;                              // "chomps" -> anything made by Chomps
+  let s = Math.max(nameS, brandS * 0.98, matchScore(query, (p.name || '') + ' ' + (p.brand || '')) - 0.1);
   const plain = /^(whole|raw|fresh|plain|large|medium|regular|cooked|boiled|grade|a|ns|as|to|fat)$/;   // words that don't make a food less basic
   const extra = ws.filter((w) => !plain.test(w) && !qs.some((q) => wordScore(q, w) >= 0.7)).length;
-  s -= Math.min(0.35, extra * 0.05);
-  if (ws.length && qs.length && wordScore(qs[0], ws[0]) >= 0.9) s += 0.06;   // name starts with what was typed
+  s -= Math.min(0.35, extra * (byBrand ? 0.02 : 0.05));
+  if (byBrand || (ws.length && qs.length && wordScore(qs[0], ws[0]) >= 0.9)) s += 0.06;   // starts with / is made by what was typed
   if (p.own) s += 0.15;
-  if (p.usda) s += 0.06;                                                     // plain food over a brand, all else equal
+  else if (p.usda) s += 0.06;                                                // plain food over a brand, all else equal
+  else s += p.brand && p.servingText ? 0.04 : -0.04;                         // full entries over half-filled ones
   return s;
+}
+// Leave out entries whose numbers can't be right: missing macros, or calories that don't match them.
+function sane(p) {
+  const v = rowValues(p);
+  if (v.kcal == null || v.protein == null || v.carbs == null || v.fat == null) return false;
+  const fromMacros = 4 * v.protein + 4 * v.carbs + 9 * v.fat;
+  if (v.kcal < 2 && fromMacros < 2 && !/water|diet|zero|tea|coffee|sweetener|seltzer|sparkling/i.test(p.name)) return false;
+  if (Math.abs(fromMacros - v.kcal) > Math.max(40, v.kcal * 0.6)) return false;
+  return true;
+}
+// One row per product: the same bar under several barcodes keeps only its fullest entry.
+function dedupe(list) {
+  const key = (p) => (p.own || p.usda ? 'x' + (p.barcode || p.key || p.name) : norm(p.brand || '') + '|' + norm(p.name || '').split(' ').map((w) => w.replace(/e?s$/, '')).join(' '));
+  const full = (p) => (p.image ? 2 : 0) + (p.servingText ? 1 : 0);
+  const best = new Map();
+  list.forEach((p, i) => { const k = key(p), b = best.get(k); if (!b || full(p) > full(b.p)) best.set(k, { p, i: b ? b.i : i }); });
+  return [...best.values()].sort((a, z) => a.i - z.i).map((x) => x.p);
 }
 // Values per serving (or per 100 g) for a result row.
 function rowValues(p) {
@@ -2594,7 +2614,7 @@ async function runSearch() {
   const mineCodes = new Set(local.map((p) => p.barcode).filter(Boolean));
   const usda = norm(query).length < 2 ? [] : (await usdaSearch(query)).filter((p) => !mineCodes.has(p.barcode) && matchScore(query, p.name) > 0.3);
   if (seq !== searchSeq) return;
-  found = rank([...local, ...usda]).slice(0, 48); showResults();
+  found = dedupe(rank([...local, ...usda])).slice(0, 48); showResults();
   const raw = await offP;
   if (seq !== searchSeq) return;
   const seen = new Set(local.map((p) => p.barcode).filter(Boolean)), off = [];
@@ -2606,7 +2626,7 @@ async function runSearch() {
     seen.add(code);
     off.push(p);
   });
-  found = rank([...local, ...usda, ...off]).slice(0, 48);
+  found = dedupe(rank([...local, ...usda, ...off.filter(sane)])).slice(0, 48);
   showResults();
 }
 qEl.addEventListener('input', () => {
