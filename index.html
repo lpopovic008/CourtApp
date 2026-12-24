@@ -2529,76 +2529,38 @@ async function offSearch(query) {
 }
 
 // ---------- USDA FoodData Central: plain foods (egg, milk, banana) with standard values ----------
-// Free key from api.data.gov/signup. DEMO_KEY works but only allows a few dozen searches an hour.
-const USDA_KEY = 'DEMO_KEY';
-const USDA = 'https://api.nal.usda.gov/fdc/v1/';
-// nutrient id -> [label key, divide by] (USDA gives per 100 g; mg values become g like the rest of the app)
-const USDA_NUTR = {
-  1003: ['proteins', 1], 1004: ['fat', 1], 1005: ['carbohydrates', 1], 1079: ['fiber', 1], 2000: ['sugars', 1], 1063: ['sugars', 1],
-  1235: ['added-sugars', 1], 1258: ['saturated-fat', 1], 1257: ['trans-fat', 1], 1292: ['monounsaturated-fat', 1], 1293: ['polyunsaturated-fat', 1],
-  1253: ['cholesterol', 1000], 1093: ['sodium', 1000], 1087: ['calcium', 1000], 1089: ['iron', 1000], 1092: ['potassium', 1000],
-};
-function parseUSDA(f) {
-  const n100 = {}; let kcal = null, kcalAlt = null;
-  (f.foodNutrients || []).forEach((x) => {
-    const id = x.nutrientId ?? (x.nutrient && x.nutrient.id), v = x.value ?? x.amount;
-    if (v == null) return;
-    if (id === 1008) kcal = v; else if (id === 2047 || id === 2048) kcalAlt = kcalAlt ?? v;
-    const m = USDA_NUTR[id];
-    if (m && n100[m[0]] == null) n100[m[0]] = v / m[1];
-  });
-  if (kcal == null) kcal = kcalAlt;
-  if (kcal == null && n100.proteins == null) return null;
-  const perG = { kcal: kcal == null ? null : kcal / 100, nutrients: Object.fromEntries(Object.entries(n100).map(([k, v]) => [k, v / 100])) };
-  const p = { barcode: 'usda:' + f.fdcId, fdcId: f.fdcId, usda: true, name: (f.description || '').trim(), brand: '', image: '',
-    servingText: '', servingG: null, liquid: false, perG, perServing: null };
-  const m = (f.foodMeasures || []).filter((x) => x.gramWeight > 0 && x.disseminationText && !/quantity not specified/i.test(x.disseminationText))
-    .sort((a, z) => (a.rank ?? 99) - (z.rank ?? 99))[0];
-  if (m) { p.servingG = m.gramWeight; p.servingText = m.disseminationText; }
-  return p;
+// The USDA's plain foods ship with the app (usda.json, ~13k foods) — no key, no limits, works offline.
+let usdaData = null;
+function loadUSDA() {
+  return usdaData || (usdaData = fetch('usda.json').then((r) => r.json()).then((d) => {
+    const K = d.keys;
+    return d.foods.map((row) => ({ row, K, n: norm(row[0]) }));
+  }).catch(() => { usdaData = null; return []; }));
 }
-const usdaCache = new Map();
+const USDA_LABEL = { p: 'proteins', c: 'carbohydrates', f: 'fat', sf: 'saturated-fat', tf: 'trans-fat', ch: 'cholesterol', na: 'sodium', fi: 'fiber', su: 'sugars', as: 'added-sugars' };
+function usdaProduct({ row, K }) {
+  const v = {}; K.forEach((k, i) => { if (row[2 + i] != null) v[k] = row[2 + i]; });
+  const nutrients = {};
+  Object.entries(USDA_LABEL).forEach(([k, label]) => { if (v[k] != null) nutrients[label] = v[k] / 100; });
+  const por = row[2 + K.length];
+  return { barcode: 'usda:' + row[1], fdcId: row[1], usda: true, name: row[0], brand: '', image: '', liquid: false,
+    perG: { kcal: v.k / 100, nutrients }, perServing: null,
+    servingG: por ? por[1] : null, servingText: por ? por[0] : '' };
+}
 async function usdaSearch(query) {
-  const key = norm(query);
-  if (usdaCache.has(key)) return usdaCache.get(key);
-  try {
-    const hit = JSON.parse(localStorage.getItem('usda:' + key) || 'null');
-    if (hit && Date.now() - hit.t < 30 * 864e5) { usdaCache.set(key, hit.r); return hit.r; }
-  } catch (e) {}
-  const r = await usdaFetch(query);
-  if (r.length) { usdaCache.set(key, r); try { localStorage.setItem('usda:' + key, JSON.stringify({ t: Date.now(), r })); } catch (e) {} }
-  return r;
+  const all = await loadUSDA();
+  const qs = norm(query).split(' ').filter(Boolean);
+  if (!qs.length) return [];
+  const stems = qs.map((q) => q.slice(0, Math.min(3, q.length)));
+  const hits = [];
+  for (const f of all) {
+    if (!stems.some((t) => f.n.includes(t))) continue;          // quick pass before the careful score
+    const sc = matchScore(query, f.row[0]);
+    if (sc > 0.6) hits.push({ f, sc: sc - f.n.length * 0.001 });
+  }
+  hits.sort((a, z) => z.sc - a.sc);
+  return hits.slice(0, 100).map((h) => usdaProduct(h.f));
 }
-async function usdaFetch(query) {
-  try {
-    // each food type as its own dataType= (a comma list is rejected); 100 deep, since USDA's own order buries plain foods
-    const r = await fetch(USDA + 'foods/search?api_key=' + USDA_KEY + '&pageSize=100&dataType=Foundation&dataType=SR%20Legacy&dataType=Survey%20%28FNDDS%29' +
-      '&query=' + encodeURIComponent(norm(query)));
-    if (!r.ok) return [];
-    const j = await r.json();
-    return (j.foods || []).map(parseUSDA).filter(Boolean).slice(0, 100);
-  } catch (e) { return []; }
-}
-// A plain food's everyday portion ("1 large", "1 cup"), fetched once it's picked.
-async function usdaPortion(p) {
-  if (!p.usda || p.servingG) return p;
-  try {
-    const r = await fetch(USDA + 'food/' + p.fdcId + '?api_key=' + USDA_KEY);
-    if (!r.ok) return p;
-    const f = await r.json();
-    const ps = (f.foodPortions || []).filter((x) => x.gramWeight > 0 && !/racc/i.test((x.measureUnit && x.measureUnit.name) || ''));
-    const unit = (x) => (x.measureUnit && !/^(undetermined|racc)$/i.test(x.measureUnit.name) ? x.measureUnit.name : '');
-    const words = (x) => [unit(x), x.modifier, x.portionDescription]
-      .filter((t) => t && !/quantity not specified|^\d+$/i.test(t))[0] || '';
-    const best = ps.find((x) => /large|medium|whole|cup|slice|tbsp|tablespoon|piece|fruit|egg/i.test(words(x))) || ps[0];
-    if (best) {
-      const amt = best.amount && best.amount !== 1 ? Math.round(best.amount * 100) / 100 + ' ' : '1 ';
-      return { ...p, servingG: best.gramWeight, servingText: (amt + words(best)).trim() || Math.round(best.gramWeight) + ' g' };
-    }
-  } catch (e) {}
-  return p;
-}
-
 async function runSearch() {
   const query = qEl.value, seq = ++searchSeq;
   if (!norm(query)) { found = []; showResults(); return; }
@@ -2870,11 +2832,6 @@ slist.addEventListener('click', async (e) => {
   qEl.blur();
   itemFrom = 'search';
   setMode('item');
-  if (p.usda && !p.servingG) {          // plain food: look up its everyday portion first
-    showSheet('<div class="dots"><i></i><i></i><i></i></div>');
-    p = await usdaPortion(p);
-    if (mode !== 'item') return;
-  }
   current = { ...p, slot: null };
   current.unit = p.lastUnit && unitsFor(p).includes(p.lastUnit) ? p.lastUnit : (p.servingG || !p.perG ? 'serving' : (p.liquid ? 'ml' : 'g'));
   current.amount = p.lastAmount ?? (current.unit === 'serving' ? 1 : 100);
