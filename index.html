@@ -906,6 +906,9 @@ svg.create .card, svg.create .ln, .rbox svg.create .card, .rbox svg.create .ln {
 .rlist .food .fmain { grid-template-columns: 1fr auto; }
 /* Bread in place of a photo */
 .bthumb { display: grid; place-items: center; background-color: #FFFBF6; }
+svg.fic { width: 80%; height: 80%; overflow: visible; }
+svg.fic path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bpick svg.fic { width: 66%; height: 66%; margin-bottom: 18%; }
 .bthumb svg.bread { width: 78%; height: 78%; overflow: visible; }
 .bpick { position: relative; display: grid; place-items: center; background-color: #FFFBF6; }
 .bpick svg.bread { width: 70%; height: 70%; margin-bottom: 18%; overflow: visible; }
@@ -1617,7 +1620,7 @@ async function onCode(code) {
 
 function showProduct(product) {
   showSheet(
-    '<div class="row"><div class="thumb' + (isCustom(product) ? ' bthumb' : '') + '"' + (product.image ? ' style="background-image:url(&quot;' + esc(product.image) + '&quot;)"' : '') + '>' + (isCustom(product) ? iconFor(product) : '') + '</div>' +
+    '<div class="row"><div class="thumb' + (drawn_(product) ? ' bthumb' : '') + '"' + (product.image ? ' style="background-image:url(&quot;' + esc(product.image) + '&quot;)"' : '') + '>' + (drawn_(product) ? drawingFor(product) : '') + '</div>' +
     '<div class="title"><div class="name">' + esc(product.name || product.barcode || '') + '</div>' +
     (product.brand ? '<div class="brand">' + esc(product.brand) + '</div>' : '') + '</div></div>' +
     portionHTML(product) +
@@ -1654,6 +1657,140 @@ function slotForTime(ts) {
 const productKey = (p) => (p.custom && p.key) || p.barcode || ('name:' + (p.name || ''));
 const isCustom = (x) => !!(x && (x.custom || String(x.productKey || x.key || '').startsWith('custom:')));
 const isRecipe = (x) => !!(x && (x.recipe || String(x.productKey || x.key || '').startsWith('recipe:')));
+// Little marker drawings for plain (USDA) foods. 48x48, [color, path] strokes; drawn with a wobble at runtime.
+const PK='#F08FAD', PU='#AE8FE6', GR='#6FCCA8', BL='#8FB8DD', OR='#F2A65A', YE='#E9C46A', BR='#C99A72', RD='#EE7D7D', TN='#DDB892';
+const FOOD_ICONS = {
+  egg: [[TN,'M24 7C32 7 38 20 38 28C38 37 32 42 24 42C16 42 10 37 10 28C10 20 16 7 24 7Z'],[TN,'M16 22C17 18 19 15 21 13']],
+  milk: [[BL,'M15 19L15 41L33 41L33 19L28 12L20 12Z'],[BL,'M15 19L33 19'],[BL,'M20 12L20 7L28 7L28 12'],[BL,'M20 27C22 25 26 25 28 27']],
+  cheese: [[YE,'M7 31L34 16L41 24L41 37L7 37Z'],[YE,'M7 31L41 24'],[YE,'M19 32a2.5 2.5 0 1 0 0.1 0'],[YE,'M32 31a2 2 0 1 0 0.1 0']],
+  yogurt: [[PK,'M12 17L36 17L32 41L16 41Z'],[PK,'M9 17L39 17'],[PK,'M30 17L36 6']],
+  bread: [[BR,'M12 41L12 21C7 19 7 10 15 9C19 6 29 6 33 9C41 10 41 19 36 21L36 41Z'],[BR,'M17 26L22 21'],[BR,'M24 31L30 25']],
+  banana: [[YE,'M9 13C11 30 24 41 40 34C36 32 34 30 33 28C23 30 16 24 14 12Z'],[YE,'M9 13L13 11']],
+  apple: [[RD,'M24 16C18 11 9 14 10 25C11 35 18 42 24 39C30 42 37 35 38 25C39 14 30 11 24 16Z'],[BR,'M24 16C24 12 25 9 27 6'],[GR,'M26 11C29 7 34 7 35 8C33 12 29 12 26 11Z']],
+  citrus: [[OR,'M24 8a16 16 0 1 0 0.1 0'],[OR,'M24 14L24 34M15 19L33 29M33 19L15 29']],
+  berry: [[PU,'M16 22a7 7 0 1 0 0.1 0'],[PU,'M31 20a7 7 0 1 0 0.1 0'],[PU,'M24 32a7 7 0 1 0 0.1 0'],[GR,'M22 10L26 6M26 10L30 14']],
+  grape: [[PU,'M20 14a5 5 0 1 0 0.1 0'],[PU,'M30 14a5 5 0 1 0 0.1 0'],[PU,'M15 23a5 5 0 1 0 0.1 0'],[PU,'M25 23a5 5 0 1 0 0.1 0'],[PU,'M35 23a5 5 0 1 0 0.1 0'],[PU,'M20 32a5 5 0 1 0 0.1 0'],[PU,'M30 32a5 5 0 1 0 0.1 0'],[GR,'M25 9L27 4']],
+  melon: [[GR,'M6 20C8 34 16 40 24 40C32 40 40 34 42 20Z'],[PK,'M10 22C12 31 18 36 24 36C30 36 36 31 38 22'],[BR,'M18 27L18 28M24 29L24 30M30 27L30 28']],
+  leaf: [[GR,'M10 38C8 22 18 10 38 9C39 28 28 40 10 38Z'],[GR,'M10 38L30 17'],[GR,'M18 30L18 22M24 24L30 26']],
+  carrot: [[OR,'M33 15L10 39L36 19Z'],[OR,'M22 25L26 28M18 31L21 33'],[GR,'M34 14L38 6M35 16L43 12M33 14L31 7']],
+  tomato: [[RD,'M24 13C34 13 40 19 40 27C40 36 33 41 24 41C15 41 8 36 8 27C8 19 14 13 24 13Z'],[GR,'M17 14L24 17L31 14M24 17L24 9']],
+  potato: [[BR,'M10 26C9 16 20 10 30 12C40 14 42 24 38 32C34 40 18 41 13 35C11 33 10 30 10 26Z'],[BR,'M18 22L19 23M28 19L29 20M27 31L28 32M19 31L20 32']],
+  broccoli: [[GR,'M14 24C9 23 9 15 15 15C16 9 24 7 27 12C33 9 40 15 36 21C40 26 35 31 30 28C27 31 19 30 18 26C16 27 14 26 14 24Z'],[GR,'M21 28L19 41L29 41L27 28']],
+  avocado: [[GR,'M24 6C30 6 31 14 34 20C39 28 37 42 24 42C11 42 9 28 14 20C17 14 18 6 24 6Z'],[BR,'M24 26a6 6 0 1 0 0.1 0']],
+  drumstick: [[BR,'M29 7C39 6 43 17 36 25C31 30 25 30 22 28L15 35C16 38 13 41 10 39C7 41 5 37 8 35C5 33 8 29 11 31L18 24C16 21 17 14 21 11C23 9 26 7 29 7Z']],
+  steak: [[PK,'M8 22C8 12 22 8 32 10C42 12 43 24 37 31C31 38 16 40 10 33C8 30 8 26 8 22Z'],[PK,'M14 22C18 17 26 16 32 19'],[PK,'M30 26a3 3 0 1 0 0.1 0']],
+  bacon: [[PK,'M6 18C12 12 16 24 22 18C28 12 32 24 38 18L42 26C36 32 32 20 26 26C20 32 16 20 10 26Z'],[RD,'M8 22C13 18 16 27 22 22C28 17 32 27 39 22']],
+  fish: [[BL,'M6 24C12 14 26 12 34 22L42 15L42 33L34 26C26 36 12 34 6 24Z'],[BL,'M14 22L14 23'],[BL,'M22 18C24 22 24 26 22 30']],
+  shrimp: [[OR,'M34 12C42 18 40 34 26 38C18 40 10 36 9 30C16 32 22 30 24 24C25 18 28 13 34 12Z'],[OR,'M24 24L30 27M21 30L26 34M27 17L33 19'],[OR,'M34 12L40 6']],
+  rice: [[BL,'M6 22L42 22C42 33 34 41 24 41C14 41 6 33 6 22Z'],[TN,'M11 21C12 12 36 12 37 21'],[TN,'M18 16L19 15M24 14L25 13M30 16L31 15']],
+  pasta: [[BL,'M6 24L42 24C42 34 34 41 24 41C14 41 6 34 6 24Z'],[YE,'M10 23C12 16 16 20 18 15C20 10 24 18 27 13C30 9 33 18 38 23'],[YE,'M14 23C17 19 20 22 23 18C26 15 29 21 33 18']],
+  cereal: [[PU,'M6 24L42 24C42 34 34 41 24 41C14 41 6 34 6 24Z'],[TN,'M12 22a3 3 0 1 0 0.1 0M20 20a3 3 0 1 0 0.1 0M28 21a3 3 0 1 0 0.1 0M35 22a2.5 2.5 0 1 0 0.1 0'],[BR,'M32 22L41 8']],
+  soup: [[OR,'M6 24L42 24C42 34 34 41 24 41C14 41 6 34 6 24Z'],[OR,'M16 18C14 15 18 12 16 8M24 18C22 15 26 12 24 8M32 18C30 15 34 12 32 8']],
+  nut: [[BR,'M17 8C25 8 26 16 24 20C22 24 30 28 30 34C30 41 21 43 16 40C11 37 12 30 15 26C18 22 9 18 11 13C12 10 14 8 17 8Z'],[BR,'M18 14L19 15M21 33L22 34']],
+  bean: [[GR,'M14 12C22 8 28 14 24 20C21 24 26 28 22 32C18 36 10 33 10 24C10 18 11 14 14 12Z'],[GR,'M30 18C38 15 42 22 39 28C37 32 40 36 35 39C30 41 26 37 27 31C28 26 25 21 30 18Z']],
+  oil: [[YE,'M20 4L28 4L28 12C34 16 35 20 35 26L35 42L13 42L13 26C13 20 14 16 20 12Z'],[YE,'M13 28L35 28']],
+  butter: [[YE,'M6 22L28 14L42 20L42 32L20 40L6 34Z'],[YE,'M6 22L20 28L42 20M20 28L20 40']],
+  cookie: [[BR,'M24 8a16 16 0 1 0 0.1 0'],[BR,'M18 18L19 19M29 17L30 18M22 27L23 28M31 28L32 29M16 31L17 32']],
+  cake: [[PK,'M12 24L36 24L33 41L15 41Z'],[PK,'M10 24C10 14 18 10 24 10C30 10 38 14 38 24Z'],[RD,'M24 10L24 6'],[PK,'M19 24L20 41M28 24L28 41']],
+  donut: [[PK,'M24 8a16 16 0 1 0 0.1 0'],[PK,'M24 19a5 5 0 1 0 0.1 0'],[PU,'M15 16L17 17M32 15L33 17M33 30L34 31M14 30L16 31']],
+  pizza: [[OR,'M8 12C18 6 30 6 40 12L24 42Z'],[RD,'M20 18a2.5 2.5 0 1 0 0.1 0M29 20a2.5 2.5 0 1 0 0.1 0M24 29a2.5 2.5 0 1 0 0.1 0']],
+  burger: [[BR,'M8 22C8 12 18 9 24 9C30 9 40 12 40 22Z'],[GR,'M7 27C11 24 14 30 18 27C22 24 26 30 30 27C34 24 37 30 41 27'],[BR,'M8 32L40 32C40 38 36 40 24 40C12 40 8 38 8 32Z']],
+  taco: [[YE,'M6 36C6 22 14 14 24 14C34 14 42 22 42 36Z'],[GR,'M10 30C13 26 16 28 18 24C21 20 26 24 28 20C31 17 35 22 38 28'],[RD,'M18 27L19 28M28 25L29 26']],
+  sandwich: [[TN,'M6 30L24 10L42 30Z'],[GR,'M8 33C12 30 16 36 20 33C24 30 28 36 32 33C36 30 39 35 42 33'],[TN,'M6 36L42 36L42 40L6 40Z']],
+  drink: [[BL,'M12 12L36 12L32 42L16 42Z'],[PK,'M26 12L30 3L36 3'],[BL,'M13 20L35 20']],
+  coffee: [[BR,'M10 18L32 18L30 40L12 40Z'],[BR,'M32 22C40 22 40 32 31 32'],[BR,'M16 13C14 10 18 8 16 5M24 13C22 10 26 8 24 5']],
+  wine: [[PU,'M14 6L34 6C34 18 30 24 24 24C18 24 14 18 14 6Z'],[PU,'M24 24L24 40M16 41L32 41'],[PU,'M15 13L33 13']],
+  candy: [[PK,'M24 16C30 16 33 20 33 24C33 28 30 32 24 32C18 32 15 28 15 24C15 20 18 16 24 16Z'],[PK,'M15 24L6 16L5 32Z'],[PK,'M33 24L42 16L43 32Z'],[PU,'M21 19L27 29']],
+  icecream: [[TN,'M14 22L24 44L34 22'],[PK,'M12 22C10 14 16 8 24 8C32 8 38 14 36 22Z'],[TN,'M18 28L28 24M20 34L30 30']],
+  jar: [[RD,'M14 14L34 14L34 18C38 20 38 24 38 28L38 40L10 40L10 28C10 24 10 20 14 18Z'],[RD,'M12 8L36 8L36 14L12 14Z'],[RD,'M16 26L32 26L32 33L16 33Z']],
+  shaker: [[BL,'M14 16C14 8 34 8 34 16L36 42L12 42Z'],[BL,'M14 16L34 16'],[BL,'M21 11L21 12M27 11L27 12M24 9L24 10']],
+  tofu: [[TN,'M8 18L24 10L40 18L40 34L24 42L8 34Z'],[TN,'M8 18L24 26L40 18M24 26L24 42']],
+  popcorn: [[RD,'M12 20L36 20L32 42L16 42Z'],[YE,'M12 20C8 16 12 10 17 12C18 6 26 6 27 11C32 8 38 13 36 20'],[RD,'M20 20L21 42M28 20L27 42']],
+  plate: [[BL,'M24 10a14 14 0 1 0 0.1 0'],[BL,'M24 16a8 8 0 1 0 0.1 0'],[BR,'M5 10L5 38M2 10L2 18C2 21 8 21 8 18L8 10'],[BR,'M44 10C40 14 40 24 44 26L44 38']],
+};
+// First words of a USDA name decide the drawing ("Bread, banana" is bread; "Egg noodles" is pasta).
+const ICON_RULES = [
+  ['pasta', /\b(noodle|pasta|spaghetti|macaroni|lasagna|ravioli|linguine|fettuccine|penne|tortellini|ramen|lo mein|couscous|gnocchi)/],
+  ['pizza', /\bpizza/], ['burger', /\b(burger|hamburger|cheeseburger|hot dog|frankfurter)/], ['taco', /\b(taco|burrito|enchilada|quesadilla|tostada|nachos|fajita|tamale)/],
+  ['sandwich', /\b(sandwich|sub\b|wrap|gyro|panini|blt)/], ['soup', /\b(soup|stew|chili|broth|chowder|bisque|gumbo|stock)/],
+  ['icecream', /\b(ice cream|frozen yogurt|sherbet|sorbet|gelato|popsicle|ice pop|frozen dessert)/],
+  ['cake', /\b(cake|cupcake|pie\b|pastry|muffin|brownie|cheesecake|tart|strudel|eclair|danish|cobbler|pudding|custard)/], ['donut', /\b(doughnut|donut)/],
+  ['cookie', /\b(cookie|cracker|biscuit|wafer|graham|pretzel|chips?\b|crisps)/], ['popcorn', /\bpopcorn/],
+  ['candy', /\b(candy|candies|chocolate|caramel|fudge|gum\b|jelly bean|marshmallow|toffee|lollipop|gummy|licorice|sugar|syrup|honey|jam|jelly|preserves|frosting|sweetener)/],
+  ['wine', /\b(wine|beer|liquor|whiskey|vodka|rum\b|gin\b|cocktail|margarita|alcoholic)/], ['coffee', /\b(coffee|espresso|latte|cappuccino|mocha|tea\b|cocoa|hot chocolate)/],
+  ['drink', /\b(juice|soda|beverage|drink|water|lemonade|smoothie|shake|soft drink|cola|nectar|punch|kombucha)/],
+  ['egg', /\b(egg|eggs|omelet|frittata|quiche)\b/], ['yogurt', /\b(yogurt|kefir)/], ['cheese', /\b(cheese|cheddar|mozzarella|parmesan|brie|feta|ricotta|cottage)/],
+  ['butter', /\b(butter|margarine|ghee|lard|shortening)\b/], ['milk', /\b(milk|cream|half and half|creamer|buttermilk|eggnog)/],
+  ['oil', /\b(oil|dressing|vinegar|mayonnaise|mayo)\b/], ['jar', /\b(sauce|ketchup|catsup|salsa|gravy|dip|hummus|mustard|relish|pesto|spread|guacamole|pickle)/],
+  ['shaker', /\b(salt|pepper|spice|seasoning|cinnamon|paprika|oregano|basil|herb|garlic powder|baking powder|baking soda|yeast|cumin|curry)/],
+  ['tofu', /\b(tofu|tempeh|soy\b|seitan)/], ['cereal', /\b(cereal|oat|oats|oatmeal|granola|muesli|bran|grits|porridge|cream of wheat|flakes)/],
+  ['rice', /\b(rice|quinoa|barley|bulgur|millet|risotto|paella|grain|amaranth|buckwheat|sorghum|wheat|kamut|khorasan|spelt|rye|teff|farro)/],
+  ['bread', /\b(bread|toast|bagel|roll|bun|croissant|tortilla|pita|naan|english muffin|waffle|pancake|french toast|flour|cornbread|stuffing|crouton|matzo|focaccia|papad)/],
+  ['nut', /\b(nut|nuts|peanut|almond|cashew|pecan|walnut|pistachio|hazelnut|macadamia|seed|seeds|trail mix|flaxseed|chia)/],
+  ['bean', /\b(bean|beans|lentil|chickpea|garbanzo|pea|peas|edamame|legume)/],
+  ['shrimp', /\b(shrimp|prawn|crab|lobster|crayfish|scallop|clam|oyster|mussel|squid|octopus|calamari)/],
+  ['fish', /\b(fish|salmon|tuna|cod|tilapia|trout|halibut|sardine|anchovy|mackerel|catfish|haddock|pollock|herring|bass|snapper|flounder|sole|swordfish|mahi)/],
+  ['bacon', /\b(bacon|sausage|salami|pepperoni|bologna|ham\b|prosciutto|chorizo|hot dog|luncheon)/],
+  ['drumstick', /\b(chicken|turkey|duck|goose|poultry|hen|quail|pheasant|wing|drumstick)/],
+  ['steak', /\b(beef|steak|pork|lamb|veal|venison|bison|meat|roast|brisket|rib|ribs|chop|goat|jerky|liver|meatball|meatloaf|elk|deer|moose|rabbit|whale|caribou|boar|buffalo)/],
+  ['banana', /\b(banana|plantain)/], ['apple', /\b(apple|pear|cherry|cherries|plum|peach|nectarine|apricot|pomegranate|fig|quince)/],
+  ['citrus', /\b(orange|lemon|lime|grapefruit|tangerine|clementine|mandarin|kumquat)/], ['grape', /\b(grape|grapes|raisin|currant)/],
+  ['berry', /\b(berry|berries|strawberr|blueberr|raspberr|blackberr|cranberr|gooseberr|elderberr|mulberr)/],
+  ['melon', /\b(melon|watermelon|cantaloupe|honeydew)/], ['avocado', /\b(avocado|guava|papaya|mango|kiwi|passion fruit|olive|olives|pineapple|tamarind|soursop|sapote|starfruit|lychee|jackfruit|persimmon|date|dates|prune)/],
+  ['tomato', /\b(tomato|tomatoes|pepper|peppers|radish|beet|beets|eggplant|pumpkin)/], ['carrot', /\b(carrot|carrots|parsnip|turnip)/],
+  ['potato', /\b(potato|potatoes|fries|french fries|hash brown|yam|sweet potato|tater|cassava|taro)/],
+  ['broccoli', /\b(broccoli|cauliflower|brussels|cabbage|artichoke|asparagus|celery|zucchini|squash|cucumber|okra|mushroom|onion|leek|corn|garlic|fennel|rhubarb|radicchio|hearts of palm|bamboo|jicama|kohlrabi)/],
+  ['leaf', /\b(lettuce|spinach|kale|salad|greens|chard|arugula|collard|cilantro|parsley|vegetable|vegetables|sprouts|seaweed)/],
+  ['apple', /\b(fruit|fruits)/],
+];
+// Dishes win outright ("Chicken soup" is soup); otherwise the word that comes first ("Chicken curry" is chicken).
+const DISHES = new Set(['pasta', 'pizza', 'burger', 'taco', 'sandwich', 'soup', 'icecream', 'cake', 'donut', 'cookie', 'popcorn']);
+function iconKey(name) {
+  const n = String(name || '').toLowerCase();
+  for (const part of [n.split(',')[0], n]) {
+    let best = null;
+    for (const [k, re] of ICON_RULES) {
+      const m = re.exec(part); if (!m) continue;
+      const pos = DISHES.has(k) ? -1 : m.index;
+      if (!best || pos < best.pos) best = { k, pos };
+    }
+    if (best) return best.k;
+  }
+  return 'plate';
+}
+
+// Trace each stroke with a slight hand wobble, then a faint second pass, like the other drawings.
+const foodIconCache = {};
+function foodIcon(name) { return iconSVG(iconKey(name)); }
+function iconSVG(key) {
+  if (foodIconCache[key]) return foodIconCache[key];
+  const tmp = document.createElementNS(SVGNS, 'svg'); tmp.style.cssText = 'position:absolute;width:0;height:0;visibility:hidden';
+  const pe = document.createElementNS(SVGNS, 'path'); tmp.appendChild(pe); document.body.appendChild(tmp);
+  const rand = rng([...key].reduce((t, c) => t * 31 + c.charCodeAt(0), 7) % 99991);
+  let out = '';
+  FOOD_ICONS[key].forEach(([color, d]) => {
+    d.split(/(?=M)/).forEach((sub) => {
+      pe.setAttribute('d', sub);
+      const L = pe.getTotalLength(); if (!(L > 0)) return;
+      const n = Math.max(4, Math.ceil(L / 1.8)), ph = rand() * 6;
+      const trace = (amp, shift) => {
+        let t = '';
+        for (let k = 0; k <= n; k++) {
+          const q = pe.getPointAtLength((k / n) * L), w = Math.sin(k / n * 5 + ph) * amp + (rand() - 0.5) * amp * 0.6;
+          t += (k ? 'L' : 'M') + (q.x + w + shift).toFixed(1) + ',' + (q.y - w * 0.7 + shift).toFixed(1);
+        }
+        return t;
+      };
+      out += '<path d="' + trace(0.45, 0) + '" stroke="' + color + '" stroke-width="3.4" stroke-opacity=".9"/>' +
+             '<path d="' + trace(0.6, 0.5) + '" stroke="' + color + '" stroke-width="1.5" stroke-opacity=".35"/>';
+    });
+  });
+  tmp.remove();
+  return (foodIconCache[key] = '<svg class="fic" viewBox="0 0 48 48" aria-hidden="true">' + out + '</svg>');
+}
+const isUSDA = (x) => !!(x && (x.usda || /^usda:/.test(String(x.productKey || x.barcode || ''))));
+const drawn_ = (x) => isCustom(x) || isUSDA(x);                       // shows a drawing instead of a photo
+const drawingFor = (x) => (isUSDA(x) ? foodIcon(x.name) : iconFor(x));
 function iconFor(x) { return isRecipe(x) ? ICON_CREATE : breadIcon(); }
 function breadIcon() { return '<svg class="bread" viewBox="0 0 48 48" aria-hidden="true"><path class="bo" d="M7.5 29.9 L7.4 29.2 L7.5 28.2 L8.1 27.1 L8.3 26.5 L8.6 25.6 L9.4 24.8 L10.0 23.9 L10.5 23.1 L11.5 22.7 L12.4 22.0 L13.2 21.4 L14.1 20.6 L15.4 20.3 L16.5 19.6 L17.6 19.3 L18.8 19.2 L20.0 19.0 L21.6 18.5 L22.7 18.5 L23.8 18.5 L25.5 18.4 L26.6 18.5 L27.9 19.0 L29.0 18.9 L30.1 19.4 L31.3 19.6 L32.6 20.4 L33.7 20.7 L34.8 21.1 L35.7 21.7 L36.6 22.7 L37.2 23.3 L38.1 23.9 L38.6 25.0 L39.4 25.4 L39.8 26.6 L39.9 27.4 L40.1 28.1 L40.5 29.1 L40.6 29.8 L40.4 30.3 L40.2 33.6 L38.4 36.4 L33.0 36.6 L24.1 36.9 L15.0 36.7 L9.6 36.1 L7.6 33.7 L7.4 30.3 L7.8 29.1"/><path class="bi" d="M14.6 26.2 L17.4 22.0 L19.4 19.6"/><path class="bi" d="M21.6 25.4 L24.4 21.0 L26.4 18.8"/><path class="bi" d="M28.8 25.8 L31.4 22.0 L33.2 20.2"/></svg>'; }
 // A custom food in the same shape as a scanned one: one "serving" is what you entered,
@@ -2047,7 +2184,7 @@ async function renderFoods(newId) {
   };
   const row = (f) =>
     '<div class="food' + (f.id === newId ? ' new' : '') + '" data-id="' + f.id + '">' +
-      '<div class="fthumb' + (isCustom(f) ? ' bthumb' : '') + '"' + (f.image ? ' style="background-image:url(&quot;' + esc(f.image) + '&quot;)"' : '') + '>' + (isCustom(f) ? iconFor(f) : '') + '</div>' +
+      '<div class="fthumb' + (drawn_(f) ? ' bthumb' : '') + '"' + (f.image ? ' style="background-image:url(&quot;' + esc(f.image) + '&quot;)"' : '') + '>' + (drawn_(f) ? drawingFor(f) : '') + '</div>' +
       '<div class="fmain"><div class="fname">' + esc(f.name || f.barcode || '') + '</div>' +
         '<div class="fmac"><span><i class="dot dot-p"></i>' + n(f.protein) + '</span>' +
         '<span><i class="dot dot-c"></i>' + n(f.carbs) + '</span>' +
@@ -2354,8 +2491,8 @@ async function fillBlocks() {
     const y = yest.filter((e) => (e.slot ?? slotForTime(e.ts)) === slot);
     b._repeat = y;
     b.innerHTML = '<div class="picks"><div class="pick rpt' + (y.length ? '' : ' none') + '">' + ICON_REPEAT + '</div>' + items.map((it) =>
-      (isCustom(it.entry)
-        ? '<div class="pick bpick" data-key="' + esc(it.key) + '">' + iconFor(it.entry) + '<span class="plabel" data-full="' + esc(it.entry.name || '') + '"></span></div>'
+      (drawn_(it.entry)
+        ? '<div class="pick bpick" data-key="' + esc(it.key) + '">' + drawingFor(it.entry) + '<span class="plabel" data-full="' + esc(it.entry.name || '') + '"></span></div>'
         : it.entry.image
           ? '<div class="pick" data-key="' + esc(it.key) + '" style="background-image:url(&quot;' + esc(it.entry.image) + '&quot;)"></div>'
           : '<div class="pick npick" data-key="' + esc(it.key) + '"><span class="ptext">' + esc(it.entry.name || '') + '</span></div>')
@@ -2493,7 +2630,7 @@ function rowValues(p) {
 function resultRow(p, i) {
   const v = rowValues(p), n = (x) => (x == null ? '–' : Math.round(x));
   return '<div class="food srow" data-i="' + i + '">' +
-    '<div class="fthumb' + (isCustom(p) ? ' bthumb' : '') + '"' + (p.image ? ' style="background-image:url(&quot;' + esc(p.image) + '&quot;)"' : '') + '>' + (isCustom(p) ? iconFor(p) : '') + '</div>' +
+    '<div class="fthumb' + (drawn_(p) ? ' bthumb' : '') + '"' + (p.image ? ' style="background-image:url(&quot;' + esc(p.image) + '&quot;)"' : '') + '>' + (drawn_(p) ? drawingFor(p) : '') + '</div>' +
     '<div class="fmain"><div class="fname">' + esc(p.name || p.barcode || '') + '</div>' +
       (p.brand ? '<div class="fbrand">' + esc(p.brand) + '</div>' : '') +
       '<div class="fmac"><span><i class="dot dot-p"></i>' + n(v.protein) + '</span>' +
