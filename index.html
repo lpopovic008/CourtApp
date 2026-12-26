@@ -1678,7 +1678,7 @@ const FOOD_ICONS = {
   broccoli: [[GR,'M14 24C9 23 9 15 15 15C16 9 24 7 27 12C33 9 40 15 36 21C40 26 35 31 30 28C27 31 19 30 18 26C16 27 14 26 14 24Z'],[GR,'M21 28L19 41L29 41L27 28']],
   avocado: [[GR,'M24 6C30 6 31 14 34 20C39 28 37 42 24 42C11 42 9 28 14 20C17 14 18 6 24 6Z'],[BR,'M24 26a6 6 0 1 0 0.1 0']],
   drumstick: [[BR,'M29 7C39 6 43 17 36 25C31 30 25 30 22 28L15 35C16 38 13 41 10 39C7 41 5 37 8 35C5 33 8 29 11 31L18 24C16 21 17 14 21 11C23 9 26 7 29 7Z']],
-  steak: [[PK,'M6 19C6 13 14 10 24 10C34 10 42 13 42 19C42 25 34 28 24 28C14 28 6 25 6 19Z'],[PK,'M6 19L6 29C6 35 14 38 24 38C34 38 42 35 42 29L42 19'],[BR,'M14 21L19 15M21 24L27 14M29 23L34 16']],
+  steak: [[PK,'M7 9C11 4 20 5 24 9C28 5 37 4 41 9C45 14 43 23 38 30C34 36 30 43 23 44C15 45 11 38 9 30C6 22 3 14 7 9Z'],[PK,'M12.5 13.5C15 12 19 12 21.5 14L22 38C20 40 16 39 14.5 34.5C12.5 28 11 21 12.5 13.5Z','fill'],[PK,'M26.5 14C29.5 12 34.5 12 37.5 13C38.5 19 36.5 25 32.5 29.5C30.5 31.5 28.5 32.5 26.5 32.5Z','fill']],
   bacon: [[PK,'M6 18C12 12 16 24 22 18C28 12 32 24 38 18L42 26C36 32 32 20 26 26C20 32 16 20 10 26Z'],[RD,'M8 22C13 18 16 27 22 22C28 17 32 27 39 22']],
   fish: [[BL,'M6 24C12 14 26 12 34 22L42 15L42 33L34 26C26 36 12 34 6 24Z'],[BL,'M14 22L14 23'],[BL,'M22 18C24 22 24 26 22 30']],
   shrimp: [[OR,'M34 12C42 18 40 34 26 38C18 40 10 36 9 30C16 32 22 30 24 24C25 18 28 13 34 12Z'],[OR,'M24 24L30 27M21 30L26 34M27 17L33 19'],[OR,'M34 12L40 6']],
@@ -1769,7 +1769,8 @@ function iconSVG(key) {
   const pe = document.createElementNS(SVGNS, 'path'); tmp.appendChild(pe); document.body.appendChild(tmp);
   const rand = rng([...key].reduce((t, c) => t * 31 + c.charCodeAt(0), 7) % 99991);
   let out = '';
-  FOOD_ICONS[key].forEach(([color, d]) => {
+  FOOD_ICONS[key].forEach(([color, d, fill]) => {
+    if (fill) out += '<path d="' + d + '" style="fill:' + color + ';fill-opacity:.85;stroke:none"/>';   // colored in, then outlined
     d.split(/(?=M)/).forEach((sub) => {
       pe.setAttribute('d', sub);
       const L = pe.getTotalLength(); if (!(L > 0)) return;
