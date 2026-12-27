@@ -1179,6 +1179,12 @@ html.turned.ccw #frame { transform: translateY(100vh) rotate(-90deg); }
 .sthumb { width: 46px; height: 46px; border-radius: 4px; background: center / cover no-repeat; flex: 0 0 auto; }
 .sthumb:not([style]) { visibility: hidden; }
 .spop .ok { margin-left: auto; }
+.sdel { width: 50px; height: 50px; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; margin-left: auto; display: none; }
+.spop.editing .sdel { display: block; }
+.spop.editing .ok { margin-left: 4px; }
+.sdel svg { width: 44px; height: 44px; }
+.sdel path { fill: none; stroke: #E3869F; stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .9; }
+.sdel:active, .sscan:active, .shbox:active { transform: scale(.88); }
 .spop .ok .oc { display: none; }
 </style>
 </head>
@@ -1301,7 +1307,7 @@ html.turned.ccw #frame { transform: translateY(100vh) rotate(-90deg); }
   <div class="cpop-wrap" id="spopWrap">
     <div class="cpop spop" id="spop">
       <label class="cline cname"><input id="sName" type="text" autocomplete="off" enterkeyhint="done"></label>
-      <div class="shbar"><button class="sscan" id="sScan" type="button" aria-label="▥"></button><span class="sthumb" id="sThumb"></span><button class="ok" id="sOk" type="button" aria-label="✓"></button></div>
+      <div class="shbar"><button class="sscan" id="sScan" type="button" aria-label="▥"></button><span class="sthumb" id="sThumb"></span><button class="sdel" id="sDel" type="button" aria-label="−"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13.1 15.1 L13.3 17.3 L13.5 19.3 L13.2 21.0 L13.9 23.1 L14.0 24.8 L13.9 26.8 L14.1 29.0 L13.9 30.8 L14.3 33.2 L14.7 34.8 L14.9 36.8 L14.9 38.8 L14.7 41.2 L16.8 40.8 L19.3 41.2 L20.9 41.3 L23.0 41.1 L24.8 41.3 L27.1 41.3 L29.2 40.9 L30.9 40.8 L32.8 40.7 L33.0 39.1 L33.0 37.1 L33.4 34.9 L33.8 33.0 L33.7 31.0 L34.0 28.7 L34.4 26.7 L34.4 25.2 L34.1 23.2 L34.5 21.0 L34.4 18.7 L34.7 17.3 L34.8 15.2"/><path d="M9.3 14.3 L10.9 13.9 L13.0 14.2 L14.8 14.1 L17.2 14.2 L18.7 14.3 L20.8 13.9 L23.1 14.3 L24.9 14.3 L27.0 13.9 L28.9 13.8 L30.7 13.8 L33.1 14.3 L34.8 13.7 L37.3 14.0 L38.9 13.8"/><path d="M19.0 14.2 L19.3 12.3 L19.4 10.9 L19.8 9.0 L21.8 8.8 L23.3 9.2 L24.9 9.1 L26.2 9.0 L27.8 9.2 L28.2 10.6 L28.9 12.5 L29.2 14.0"/><path d="M20.0 20.1 L20.1 22.0 L20.1 24.1 L20.2 26.7 L20.5 28.6 L20.4 30.6 L20.2 32.7 L20.6 35.2"/><path d="M23.9 20.1 L24.1 22.2 L24.1 24.4 L23.9 26.5 L23.9 28.6 L24.1 30.8 L23.9 33.1 L24.1 35.0"/><path d="M27.8 20.0 L27.8 22.2 L27.8 24.4 L27.9 26.6 L27.6 28.6 L27.8 30.9 L27.5 33.0 L27.7 35.1"/></svg></button><button class="ok" id="sOk" type="button" aria-label="✓"></button></div>
     </div>
   </div>
   <div class="sheet" id="sheet"></div>
@@ -3139,7 +3145,13 @@ function renderShop() {
   requestAnimationFrame(markTorn);
 }
 shlist.addEventListener('click', (e) => {
-  const b = e.target.closest('.shbox'); if (!b) return;
+  const b = e.target.closest('.shbox');
+  if (!b) {                                                  // the rest of the row: open its details
+    const row = e.target.closest('.shrow'); if (!row) return;
+    const it = shopLoad().find((x) => x.id === +row.dataset.id);
+    if (it) openShopPop(false, it);
+    return;
+  }
   const id = +b.closest('.shrow').dataset.id, items = shopLoad(), it = items.find((x) => x.id === id);
   if (!it) return;
   const now = Date.now();
@@ -3162,9 +3174,11 @@ let shDraft = null;
 function shThumb() {
   if (shDraft && shDraft.image) sThumb.style.backgroundImage = 'url("' + shDraft.image + '")'; else sThumb.removeAttribute('style');
 }
-function openShopPop(keep) {
-  if (!keep || !shDraft) { shDraft = { name: '', barcode: '', image: '' }; sName.value = ''; }
+function openShopPop(keep, item) {
+  if (item) { shDraft = { id: item.id, name: item.name, barcode: item.barcode || '', image: item.image || '' }; sName.value = item.name; }
+  else if (!keep || !shDraft) { shDraft = { name: '', barcode: '', image: '' }; sName.value = ''; }
   else sName.value = shDraft.name;
+  document.getElementById('spop').classList.toggle('editing', !!shDraft.id);
   shThumb();
   spopWrap.classList.add('open');
 }
@@ -3191,11 +3205,17 @@ async function shopScanned(code) {
   setMode('shop'); openShopPop(true);
 }
 document.getElementById('sOk').innerHTML = DRAW_OK;
+document.getElementById('sDel').addEventListener('click', () => {
+  if (!shDraft || !shDraft.id) return;
+  shopSave(shopLoad().filter((x) => x.id !== shDraft.id));
+  shDraft = null; closeShopPop(); renderShop();
+});
 document.getElementById('sOk').addEventListener('click', () => {
   const name = sName.value.trim();
   if (!name) { sName.focus(); return; }
-  const items = shopLoad();
-  items.push({ id: Date.now(), name, barcode: shDraft.barcode || '', image: shDraft.image || '', done: false, doneAt: 0, history: [], added: Date.now() });
+  const items = shopLoad(), old = shDraft.id && items.find((x) => x.id === shDraft.id);
+  if (old) Object.assign(old, { name, barcode: shDraft.barcode || '', image: shDraft.image || '' });
+  else items.push({ id: Date.now(), name, barcode: shDraft.barcode || '', image: shDraft.image || '', done: false, doneAt: 0, history: [], added: Date.now() });
   shopSave(items);
   shDraft = null; closeShopPop(); renderShop();
 });
